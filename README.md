@@ -1,0 +1,43 @@
+# OnTrack
+
+Configurador bonito e direto ao ponto para volantes Direct Drive com **OpenFFBoard** (driver TMC4671).
+Ele não substitui o firmware: conversa com a placa pelo mesmo protocolo USB do configurador oficial,
+mas mostra só o que importa no dia a dia.
+
+![Painel](docs/painel.png)
+
+## O que tem
+- **Painel ao vivo**: volante animado com a posição real, torque, gráfico dos últimos segundos, corrente, temperatura, tensão e estado do FFB.
+- **Força e rotação**: força máxima (em % e ampères), rotação com atalhos (360°, 540°, 900°, 1080°), força dos efeitos do jogo, curva de força, limite de velocidade, rigidez do batente, inverter direção.
+- **Efeitos**: mola sem jogo, amortecimento, atrito e inércia do volante, e o ganho de cada efeito do jogo.
+- **Filtros**: filtro da força constante, filtros dos efeitos condicionais (padrão ou personalizado) e filtro de torque do TMC4671.
+- **Perfis**: um por jogo, aplicados com um clique. Importa o `profiles.json` do configurador oficial.
+- **Gravar na placa** (Ctrl+S) e **Parar motor** sempre à mão no topo.
+- **Modo demonstração** para ver tudo sem o volante: `OnTrack.exe --demo`.
+
+Clique no valor de qualquer ajuste para digitar um número exato. O ícone ↺ volta ao padrão do firmware.
+Os ajustes valem na hora; para continuarem depois de desligar a placa, use **Gravar na placa**.
+
+| Força e rotação | Perfis |
+|---|---|
+| ![Força](docs/forca.png) | ![Perfis](docs/perfis.png) |
+
+## Instalar
+Baixe `OnTrack-Setup.exe` em **Actions → Build OnTrack → Artifacts → OnTrack-Setup** e execute.
+
+Feche o configurador oficial antes de abrir este: só um programa pode usar a porta da placa por vez.
+
+## Compatibilidade
+Feito e conferido com o firmware OpenFFBoard **v1.17**, modo FFB Wheel e driver TMC4671.
+Opções que o firmware não conhecer aparecem como "não disponível" em vez de quebrar.
+Configurações de hardware (motor, encoder, PID, calibração) continuam no configurador oficial.
+
+## Rodar do código
+```
+pip install -r requirements.txt
+python main.py          # procura o volante
+python main.py --demo   # placa simulada
+```
+Testes: `python -m unittest discover -s tests -t .`
+
+Para gerar o `.exe` e o instalador no Windows, dê dois cliques em `build.bat` (precisa do Python e, para o instalador, do [Inno Setup 6](https://jrsoftware.org/isinfo.php)).

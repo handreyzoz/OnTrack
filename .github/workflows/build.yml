@@ -1,0 +1,26 @@
+name: Build OnTrack
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Testes
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest discover -s tests -t .
+      - run: pyinstaller --noconfirm --windowed --name OnTrack --icon ontrack.ico main.py
+      - name: Instalar Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Gerar instalador
+        run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OnTrack-Setup
+          path: dist/OnTrack-Setup.exe

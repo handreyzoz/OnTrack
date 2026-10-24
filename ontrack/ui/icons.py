@@ -1,0 +1,50 @@
+"""Ícones vetoriais simples (traço), coloridos na hora."""
+
+from PySide6.QtCore import QByteArray, QRectF, Qt
+from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtSvg import QSvgRenderer
+
+_PATHS = {
+    "dashboard": '<path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-5"/><circle cx="12" cy="15" r="1.4"/><path d="M4 19h16"/>',
+    "wheel": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.5 10.5h6M14.5 10.5h6M12 14.5V21"/>',
+    "effects": '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+    "filter": '<path d="M3 12c2.5 0 2.5-6 5-6s2.5 12 5 12 2.5-9 5-9 1.5 3 3 3"/>',
+    "profiles": '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>',
+    "save": '<path d="M12 4v10M7.5 9.5L12 14l4.5-4.5"/><path d="M5 18h14"/>',
+    "stop": '<path d="M8.5 3h7L21 8.5v7L15.5 21h-7L3 15.5v-7z"/><path d="M8 12h8"/>',
+    "center": '<circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+    "plus": '<path d="M12 5v14M5 12h14"/>',
+    "import": '<path d="M12 3v12M7.5 10.5L12 15l4.5-4.5"/><path d="M4 15v4h16v-4"/>',
+    "export": '<path d="M12 15V3M7.5 7.5L12 3l4.5 4.5"/><path d="M4 15v4h16v-4"/>',
+    "more": '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+    "reset": '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4h4"/>',
+    "usb": '<path d="M12 3v14"/><path d="M9 6l3-3 3 3"/><path d="M12 13l-4-2V8M12 15l4-2v-2"/><circle cx="12" cy="19" r="2"/>',
+    "play": '<path d="M7 5l12 7-12 7z"/>',
+    "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    "plug": '<path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>',
+    "refresh": '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/>',
+}
+
+
+def svg(name: str, color: str, stroke: float = 1.8) -> bytes:
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" '
+            f'stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round">{_PATHS[name]}</svg>').encode()
+
+
+def pixmap(name: str, color: str, size: int = 18, stroke: float = 1.8, ratio: float = 2.0) -> QPixmap:
+    pm = QPixmap(int(size * ratio), int(size * ratio))
+    pm.fill(Qt.GlobalColor.transparent)
+    r = QSvgRenderer(QByteArray(svg(name, color, stroke)))
+    p = QPainter(pm)
+    r.render(p, QRectF(0, 0, pm.width(), pm.height()))
+    p.end()
+    pm.setDevicePixelRatio(ratio)
+    return pm
+
+
+def icon(name: str, color: str, size: int = 18, active: str | None = None) -> QIcon:
+    ic = QIcon(pixmap(name, color, size))
+    if active:
+        ic.addPixmap(pixmap(name, active, size), QIcon.Mode.Normal, QIcon.State.On)
+        ic.addPixmap(pixmap(name, active, size), QIcon.Mode.Active, QIcon.State.On)
+    return ic
