@@ -285,11 +285,13 @@ class WheelGauge(QWidget):
         self.range = 900
         self.torque = 0.0
         self.active = False
+        self.tele: dict = {}
         self.setMinimumSize(260, 260)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
-    def set_angle(self, angle: float, rng: int, torque: float = 0.0, active: bool = True):
+    def set_angle(self, angle: float, rng: int, torque: float = 0.0, active: bool = True, tele: dict | None = None):
         self.angle, self.range, self.torque, self.active = angle, max(rng, 1), torque, active
+        self.tele = tele or {}
         self.update()
 
     def paintEvent(self, e):
@@ -328,13 +330,13 @@ class WheelGauge(QWidget):
         p.drawEllipse(dot, 4.5, 4.5)
 
         # volante estilo fórmula, girando junto com o real
-        r = R - 20
+        r = R - 14
         p.save()
         p.translate(c)
         p.rotate(self.angle)
         k = r / formula_wheel.EXTENT
         p.scale(k, k)
-        formula_wheel.draw(p, self.angle, self.torque, self.range, self.active)
+        formula_wheel.draw(p, self.angle, self.torque, self.range, self.active, self.tele)
         p.restore()
 
         # ângulo fixo no vão de baixo do arco

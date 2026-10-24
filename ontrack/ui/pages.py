@@ -151,7 +151,7 @@ class DashboardPage(Page):
         rng = self.board.values.get(settings.DEGREES.key, 900)
         angle = t.get("angle", 0.0)
         torque = t.get("torque", 0.0)
-        self.gauge.set_angle(angle, rng, torque, t.get("estop") != 1)
+        self.gauge.set_angle(angle, rng, torque, t.get("estop") != 1, t)
         self.torque_bar.set_value(torque)
         self.torque_lbl.setText(f"{torque * 100:+.0f}%")
         self.chart.push(angle / (rng / 2), torque)
