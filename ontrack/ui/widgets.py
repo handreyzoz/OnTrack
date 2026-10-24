@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QFrame, QGraphicsO
 
 from .. import settings
 from ..board import CONNECTED, Board
-from . import icons, theme
+from . import formula_wheel, icons, theme
 from .theme import qc
 
 
@@ -283,11 +283,13 @@ class WheelGauge(QWidget):
         super().__init__()
         self.angle = 0.0
         self.range = 900
-        self.setMinimumSize(220, 220)
+        self.torque = 0.0
+        self.active = False
+        self.setMinimumSize(260, 260)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
-    def set_angle(self, angle: float, rng: int):
-        self.angle, self.range = angle, max(rng, 1)
+    def set_angle(self, angle: float, rng: int, torque: float = 0.0, active: bool = True):
+        self.angle, self.range, self.torque, self.active = angle, max(rng, 1), torque, active
         self.update()
 
     def paintEvent(self, e):
@@ -325,49 +327,23 @@ class WheelGauge(QWidget):
         p.setBrush(qc(theme.TEXT))
         p.drawEllipse(dot, 4.5, 4.5)
 
-        # volante
-        r = R - 34
+        # volante estilo fórmula, girando junto com o real
+        r = R - 20
         p.save()
         p.translate(c)
         p.rotate(self.angle)
-        glow = QRadialGradient(QPointF(0, 0), r * 1.1)
-        glow.setColorAt(0.75, qc(theme.ACCENT, 0))
-        glow.setColorAt(0.92, qc(theme.ACCENT, 18))
-        glow.setColorAt(1.0, qc(theme.ACCENT, 0))
-        p.setBrush(glow)
-        p.drawEllipse(QPointF(0, 0), r * 1.1, r * 1.1)
-
-        rim_w = max(10.0, r * 0.15)
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        rim = QLinearGradient(0, -r, 0, r)
-        rim.setColorAt(0, qc("#3A4252"))
-        rim.setColorAt(1, qc("#1E232C"))
-        p.setPen(QPen(QBrush(rim), rim_w))
-        p.drawEllipse(QPointF(0, 0), r, r)
-        # marca do topo
-        p.setPen(QPen(qc(theme.ACCENT), rim_w, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
-        p.drawArc(QRectF(-r, -r, 2 * r, 2 * r), 84 * 16, 12 * 16)
-        # raios
-        p.setPen(QPen(qc("#2C333F"), rim_w * 0.85, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        for deg in (180, 0, -90):
-            a = math.radians(deg)
-            p.drawLine(QPointF(math.cos(a) * r * 0.3, -math.sin(a) * r * 0.3),
-                       QPointF(math.cos(a) * (r - rim_w / 2), -math.sin(a) * (r - rim_w / 2)))
-        hub = QRadialGradient(QPointF(0, -r * 0.1), r * 0.4)
-        hub.setColorAt(0, qc("#3A4252"))
-        hub.setColorAt(1, qc("#20252E"))
-        p.setPen(QPen(qc(theme.BORDER_HI), 1.5))
-        p.setBrush(hub)
-        p.drawEllipse(QPointF(0, 0), r * 0.34, r * 0.34)
+        k = r / formula_wheel.EXTENT
+        p.scale(k, k)
+        formula_wheel.draw(p, self.angle, self.torque, self.range, self.active)
         p.restore()
 
-        # ângulo no centro
+        # ângulo fixo no vão de baixo do arco
         f = QFont(self.font())
-        f.setPixelSize(max(14, int(r * 0.2)))
+        f.setPixelSize(max(14, int(R * 0.12)))
         f.setBold(True)
         p.setFont(f)
-        p.setPen(qc(theme.TEXT))
-        p.drawText(QRectF(c.x() - r * 0.34, c.y() - r * 0.34, r * 0.68, r * 0.68),
+        p.setPen(qc(theme.TEXT if self.active else theme.FAINT))
+        p.drawText(QRectF(c.x() - R * 0.4, c.y() + R * 0.82, R * 0.8, R * 0.2),
                    Qt.AlignmentFlag.AlignCenter, f"{self.angle:.0f}°")
 
 

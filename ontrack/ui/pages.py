@@ -141,7 +141,7 @@ class DashboardPage(Page):
         self.center_btn.setEnabled(on)
         if not on:
             self.chart.clear()
-            self.gauge.set_angle(0, 900)
+            self.gauge.set_angle(0, 900, 0, False)
             self.torque_bar.set_value(0)
             self.torque_lbl.setText("—")
             for t in (self.t_amps, self.t_temp, self.t_volts, self.t_ffb, self.t_rate):
@@ -151,7 +151,7 @@ class DashboardPage(Page):
         rng = self.board.values.get(settings.DEGREES.key, 900)
         angle = t.get("angle", 0.0)
         torque = t.get("torque", 0.0)
-        self.gauge.set_angle(angle, rng)
+        self.gauge.set_angle(angle, rng, torque, t.get("estop") != 1)
         self.torque_bar.set_value(torque)
         self.torque_lbl.setText(f"{torque * 100:+.0f}%")
         self.chart.push(angle / (rng / 2), torque)
