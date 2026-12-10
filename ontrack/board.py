@@ -2,6 +2,7 @@
 
 import codecs
 import math
+import time
 
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtSerialPort import QSerialPort, QSerialPortInfo
@@ -92,6 +93,7 @@ class Board(QObject):
     SLOW_POLL_MS = 500
     HANDSHAKE_TIMEOUT_MS = 2500
     SAVE_TIMEOUT_MS = 2000
+    LATE_SAVE_S = 10  # resposta de gravação que chega até aqui depois do prazo ainda é da gravação vencida
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -109,6 +111,8 @@ class Board(QObject):
         self._pending_set: dict[str, int] = {}
         self._tele: dict = {}
         self._changes = 0  # conta as mudanças, para saber se uma gravação cobriu todas
+        self._late_saves = 0  # gravações vencidas cuja resposta ainda pode chegar
+        self._late_until = 0.0
 
         self._send_timer = QTimer(self, singleShot=True, interval=self.SEND_INTERVAL_MS, timeout=self._flush)
         self._throttle_timer = QTimer(self, singleShot=True, interval=self.THROTTLE_MS, timeout=self._send_pending)
@@ -143,6 +147,7 @@ class Board(QObject):
         self._slow.stop()
         self._handshake_timer.stop()
         self._save_timer.stop()
+        save_pending = _SAVE_KEY in self._callbacks
         if self.transport:
             t, self.transport = self.transport, None
             t.data.disconnect(self._on_data)
@@ -156,8 +161,11 @@ class Board(QObject):
         self.missing.clear()
         self.info.clear()
         self._tele.clear()
+        self._late_saves = 0
         self._set_dirty(False)
         self._set_state(DISCONNECTED)
+        if save_pending:  # caiu no meio de uma gravação: ela não foi confirmada
+            self.saved.emit(False)
 
     def _set_state(self, state: str):
         if state != self.state:
@@ -274,7 +282,8 @@ class Board(QObject):
 
     def apply(self, values: dict[str, int]):
         """Aplica um perfil inteiro, na ordem certa."""
-        # Um slider ainda em movimento não pode sobrescrever o perfil depois
+        # O que um slider ainda esperava para enviar dá lugar ao perfil. Se ele continuar
+        # sendo arrastado depois disso, o novo valor dele vale, como qualquer outra mudança.
         self._throttle_timer.stop()
         for key in values:
             self._pending_set.pop(key, None)
@@ -305,7 +314,10 @@ class Board(QObject):
         self.saved.emit(ok)
 
     def _save_timed_out(self):
-        self._callbacks.pop(_SAVE_KEY, None)
+        # Sem número de sequência no protocolo: se a placa responder atrasada, a resposta é
+        # destas gravações vencidas e não pode confirmar uma gravação pedida depois.
+        self._late_saves += len(self._callbacks.pop(_SAVE_KEY, []))
+        self._late_until = time.monotonic() + self.LATE_SAVE_S
         self.saved.emit(False)
 
     def _set_dirty(self, dirty: bool):
@@ -375,6 +387,11 @@ class Board(QObject):
     def _dispatch(self, reply: Reply):
         key = f"{reply.cls}.{reply.instance}.{reply.cmd}"
         cb_key = (reply.cls, reply.instance, reply.cmd, reply.type, reply.adr)
+        if cb_key == _SAVE_KEY and self._late_saves:
+            if time.monotonic() < self._late_until:
+                self._late_saves -= 1  # resposta atrasada de uma gravação que já venceu
+                return
+            self._late_saves = 0
         cbs = self._callbacks.get(cb_key)
         if cbs:
             on_ok, on_error = cbs.pop(0)
@@ -384,6 +401,8 @@ class Board(QObject):
             if handler:
                 handler(reply)
             return
+        if cb_key == _SAVE_KEY:
+            return  # resposta de gravação que ninguém espera mais: não é comando desconhecido
 
         if not reply.ok:
             if reply.type == GET and key not in self.missing:

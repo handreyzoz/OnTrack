@@ -29,9 +29,11 @@ def wait_for(cond, seconds: float = 5.0):
 class FakeGitHub(BaseHTTPRequestHandler):
     routes: dict[str, tuple[int, bytes]] = {}
     agents: list[str] = []
+    delay = 0.0  # demora antes de responder
 
     def do_GET(self):
         self.agents.append(self.headers.get("User-Agent", ""))
+        time.sleep(self.delay)
         status, body = self.routes.get(self.path, (404, b'{"message": "Not Found"}'))
         self.send_response(status)
         self.send_header("Content-Length", str(len(body)))
@@ -88,6 +90,7 @@ class UpdaterTest(unittest.TestCase):
     def setUp(self):
         FakeGitHub.routes = {f"/download/v0.2.0/{updater.ASSET_NAME}": (200, INSTALLER)}
         FakeGitHub.agents = []
+        FakeGitHub.delay = 0.0
         self.dir = tempfile.mkdtemp()
         self.up = Updater(current="0.1.0", api_url=f"{self.base}/latest")
         self.events = []
@@ -127,6 +130,29 @@ class UpdaterTest(unittest.TestCase):
         self.assertEqual(kind, "failed")
         self.assertIn("nenhuma versão publicada", message)
 
+    def test_tag_without_version_is_reported(self):
+        FakeGitHub.routes["/latest"] = (200, release_json("OnTrack-release", self.base))
+        kind, message = self.check()
+        self.assertEqual(kind, "failed")
+        self.assertIn("número de versão", message)
+
+    def test_results_arrive_on_the_gui_thread(self):
+        FakeGitHub.routes["/latest"] = (200, release_json("v0.1.0", self.base))
+        threads = []
+        self.up.checked.connect(lambda _: threads.append(threading.current_thread()))
+        self.check()
+        self.assertEqual(threads, [threading.main_thread()])
+
+    def test_busy_ignores_second_request(self):
+        FakeGitHub.delay = 0.3
+        FakeGitHub.routes["/latest"] = (200, release_json("v0.1.0", self.base))
+        self.up.check()
+        self.up.check()  # ainda procurando: ignora
+        wait_for(lambda: not self.up.busy)
+        wait_for(lambda: len(self.events) > 1, 0.5)
+        self.assertEqual(self.events, [("checked", None)])
+        self.assertEqual(len(FakeGitHub.agents), 1)
+
     def test_release_without_installer(self):
         FakeGitHub.routes["/latest"] = (200, release_json("v0.2.0", self.base, with_asset=False))
         kind, message = self.check()
@@ -144,6 +170,7 @@ class UpdaterTest(unittest.TestCase):
         self.assertEqual(os.listdir(self.dir), [])
 
     def test_cancel_is_silent_and_cleans_up(self):
+        FakeGitHub.delay = 0.3  # o cancelamento chega antes dos dados
         release = Release("0.2.0", f"{self.base}/download/v0.2.0/{updater.ASSET_NAME}", len(INSTALLER), "", "")
         self.up.download(release, self.dir)
         self.up.cancel()

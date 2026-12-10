@@ -5,8 +5,8 @@ import os
 
 from PySide6.QtCore import QEventLoop, QObject, QSettings, QSize, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import (QButtonGroup, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QProgressDialog,
-                               QPushButton, QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
+                               QProgressDialog, QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
 from .. import __version__, settings, updater
 from ..board import CONNECTED, CONNECTING, DISCONNECTED, Board, list_ports
@@ -46,6 +46,7 @@ class MainWindow(QMainWindow):
         self._busy_port: str | None = None
         self._failed_ports: set[str] = set()
         self._updating = False
+        self._waiting_save = False
         self._progress: QProgressDialog | None = None
         self.updater = Updater(parent=self)
         self.updater.checked.connect(self._on_update_checked)
@@ -337,7 +338,8 @@ class MainWindow(QMainWindow):
         if ok:
             self.toast.show_message("Ajustes gravados na placa")
         else:
-            self.toast.show_message("A placa não confirmou a gravação. Tente de novo.", 5000)
+            if not self._waiting_save:  # ao fechar/desconectar, quem avisa é a caixa de mensagem
+                self.toast.show_message("A placa não confirmou a gravação. Tente de novo.", 5000)
 
     def _on_profile_applied(self, name: str):
         self.profile_lbl.setText(f"Perfil: {name}" if name else "Sem perfil")
@@ -363,7 +365,13 @@ class MainWindow(QMainWindow):
         return True
 
     def _save_and_wait(self) -> bool:
-        """Grava e espera a resposta da placa antes de a porta fechar."""
+        """Grava e espera a resposta da placa antes de a porta fechar.
+
+        Durante a espera a janela fica bloqueada: outro clique em fechar, desconectar ou
+        num ajuste não pode entrar no meio da gravação.
+        """
+        if self._waiting_save:
+            return False
         result: list[bool] = []
         loop = QEventLoop()
 
@@ -371,18 +379,26 @@ class MainWindow(QMainWindow):
             result.append(ok)
             loop.quit()
 
-        # A placa avisa em até SAVE_TIMEOUT_MS; o limite aqui cobre uma desconexão no meio
+        # A placa avisa em até SAVE_TIMEOUT_MS; o limite aqui é só uma rede de segurança
         limit = QTimer(singleShot=True, interval=self.board.SAVE_TIMEOUT_MS + 1000)
         limit.timeout.connect(loop.quit)
         conn = self.board.saved.connect(done)
-        self.board.save_to_flash()
-        self.board.flush()
-        if not result:
-            limit.start()
-            loop.exec()
-        limit.stop()
-        # Pela conexão: board.saved.disconnect(done) cai no Board.disconnect() quando o PySide falha
-        QObject.disconnect(conn)
+        self._waiting_save = True
+        self.setEnabled(False)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            self.board.save_to_flash()
+            self.board.flush()
+            if not result:
+                limit.start()
+                loop.exec()
+        finally:
+            limit.stop()
+            QApplication.restoreOverrideCursor()
+            self.setEnabled(True)
+            self._waiting_save = False
+            # Pela conexão: board.saved.disconnect(done) cai no Board.disconnect() quando o PySide falha
+            QObject.disconnect(conn)
         return bool(result) and result[0]
 
     # ---------- atualização ----------
@@ -392,6 +408,9 @@ class MainWindow(QMainWindow):
         self.update_btn.setText(" Atualizar app")
 
     def _check_update(self):
+        if self.updater.busy:  # um download cancelado ainda terminando
+            self.toast.show_message("Só um instante, terminando a operação anterior…")
+            return
         self.update_btn.setEnabled(False)
         self.update_btn.setText(" Procurando…")
         self.updater.check()
@@ -471,6 +490,9 @@ class MainWindow(QMainWindow):
     # ---------- saída ----------
 
     def closeEvent(self, e):
+        if self._waiting_save:  # já está fechando/desconectando e esperando a placa
+            e.ignore()
+            return
         if not self._updating and not self._confirm_unsaved("sair"):
             e.ignore()
             return
