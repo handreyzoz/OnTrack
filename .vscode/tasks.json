@@ -1,0 +1,36 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Criar ambiente (.venv) e instalar dependências",
+      "type": "shell",
+      "windows": {
+        "command": "python -m venv .venv; .venv\\Scripts\\python -m pip install -r requirements.txt pytest"
+      },
+      "command": "python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt pytest",
+      "problemMatcher": []
+    },
+    {
+      "label": "Rodar OnTrack (demo)",
+      "type": "shell",
+      "windows": { "command": ".venv\\Scripts\\python main.py --demo" },
+      "command": ".venv/bin/python main.py --demo",
+      "problemMatcher": []
+    },
+    {
+      "label": "Rodar testes",
+      "type": "shell",
+      "windows": { "command": ".venv\\Scripts\\python -m pytest -q tests" },
+      "command": ".venv/bin/python -m pytest -q tests",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Gerar OnTrack.exe (build.bat)",
+      "type": "shell",
+      "command": "cmd /c build.bat",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    }
+  ]
+}
