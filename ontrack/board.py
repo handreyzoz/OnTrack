@@ -13,6 +13,8 @@ OFFICIAL_VID_PID = (0x1209, 0xFFB0)
 
 DISCONNECTED, CONNECTING, CONNECTED = "disconnected", "connecting", "connected"
 
+_SAVE_KEY = ("sys", 0, "save", GET, None)  # chave do callback da gravação em Board._callbacks
+
 
 class Transport(QObject):
     data = Signal(str)
@@ -89,6 +91,7 @@ class Board(QObject):
     FAST_POLL_MS = 40
     SLOW_POLL_MS = 500
     HANDSHAKE_TIMEOUT_MS = 2500
+    SAVE_TIMEOUT_MS = 2000
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -105,11 +108,14 @@ class Board(QObject):
         self._callbacks: dict[tuple, list] = {}
         self._pending_set: dict[str, int] = {}
         self._tele: dict = {}
+        self._changes = 0  # conta as mudanças, para saber se uma gravação cobriu todas
 
         self._send_timer = QTimer(self, singleShot=True, interval=self.SEND_INTERVAL_MS, timeout=self._flush)
         self._throttle_timer = QTimer(self, singleShot=True, interval=self.THROTTLE_MS, timeout=self._send_pending)
         self._handshake_timer = QTimer(self, singleShot=True, interval=self.HANDSHAKE_TIMEOUT_MS,
                                        timeout=self._handshake_failed)
+        self._save_timer = QTimer(self, singleShot=True, interval=self.SAVE_TIMEOUT_MS,
+                                  timeout=self._save_timed_out)
         self._fast = QTimer(self, interval=self.FAST_POLL_MS, timeout=self._poll_fast)
         self._slow = QTimer(self, interval=self.SLOW_POLL_MS, timeout=self._poll_slow)
 
@@ -136,6 +142,7 @@ class Board(QObject):
         self._fast.stop()
         self._slow.stop()
         self._handshake_timer.stop()
+        self._save_timer.stop()
         if self.transport:
             t, self.transport = self.transport, None
             t.data.disconnect(self._on_data)
@@ -247,6 +254,7 @@ class Board(QObject):
         self.values[key] = value
         self.value_changed.emit(key, value)
         self._pending_set[key] = value
+        self._changes += 1
         self._set_dirty(True)
         if immediate:
             self._throttle_timer.stop()
@@ -276,19 +284,29 @@ class Board(QObject):
                 self.values[p.key] = int(values[p.key])
                 self.value_changed.emit(p.key, int(values[p.key]))
                 self.send(p.cls, p.cmd, int(values[p.key]), p.instance)
+        self._changes += 1
         self._set_dirty(True)
         self.refresh()
 
     def save_to_flash(self):
+        """Grava na memória da placa. `saved` avisa o resultado (falso também se ela não responder)."""
         self._throttle_timer.stop()
         self._send_pending()
-        self.request("sys", "save", callback=lambda r: self._on_saved(True),
-                     error=lambda r: self._on_saved(False))
+        mark = self._changes
+        self.request("sys", "save", callback=lambda r: self._on_saved(True, mark),
+                     error=lambda r: self._on_saved(False, mark))
+        self._save_timer.start()
 
-    def _on_saved(self, ok: bool):
-        if ok:
+    def _on_saved(self, ok: bool, mark: int):
+        if _SAVE_KEY not in self._callbacks:  # nenhuma outra gravação esperando resposta
+            self._save_timer.stop()
+        if ok and mark == self._changes:  # mudou algo depois de pedir a gravação: continua pendente
             self._set_dirty(False)
         self.saved.emit(ok)
+
+    def _save_timed_out(self):
+        self._callbacks.pop(_SAVE_KEY, None)
+        self.saved.emit(False)
 
     def _set_dirty(self, dirty: bool):
         if dirty != self.dirty:

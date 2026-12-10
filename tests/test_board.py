@@ -86,6 +86,29 @@ class BoardDemoTest(unittest.TestCase):
         self.assertEqual(results, [False, True])
         self.assertFalse(self.board.dirty)
 
+    def test_save_without_reply_times_out(self):
+        handle = self.fake._handle
+        self.fake._handle = lambda cmd: "" if cmd == "sys.0.save?" else handle(cmd)  # a resposta se perde
+        self.board._save_timer.setInterval(150)
+        results = []
+        self.board.saved.connect(results.append)
+        self.board.set_value("axis.0.power", 9000)
+        self.board.save_to_flash()
+        wait(400)
+        self.assertEqual(results, [False])
+        self.assertTrue(self.board.dirty)
+
+    def test_change_during_save_stays_unsaved(self):
+        results = []
+        self.board.saved.connect(results.append)
+        self.board.set_value("axis.0.power", 9000)
+        self.board.save_to_flash()
+        self.board.set_value("axis.0.power", 9500)  # o slider continuou depois do Ctrl+S
+        wait(200)
+        self.assertEqual(results, [True])
+        self.assertTrue(self.board.dirty)
+        self.assertEqual(self.fake.values["axis.0.power"], 9500)
+
     def test_telemetry_and_estop(self):
         got = []
         self.board.telemetry.connect(got.append)
