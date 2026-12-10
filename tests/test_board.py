@@ -60,6 +60,32 @@ class BoardDemoTest(unittest.TestCase):
         wait(100)
         self.assertFalse(self.board.dirty)
 
+    def test_profile_wins_over_slider_still_moving(self):
+        self.board.set_value("axis.0.power", 20000)  # ainda esperando o agrupamento, não enviado
+        self.board.set_value("axis.0.esgain", 200)   # fora do perfil: tem que chegar na placa mesmo assim
+        self.board.apply({"axis.0.power": 8000})
+        wait(200)
+        self.assertEqual(self.fake.values["axis.0.power"], 8000)
+        self.assertEqual(self.board.values["axis.0.power"], 8000)
+        self.assertEqual(self.fake.values["axis.0.esgain"], 200)
+
+    def test_save_failure_is_reported(self):
+        handle = self.fake._handle
+        self.fake._handle = lambda cmd: "[sys.0.save?|ERR]\n" if cmd == "sys.0.save?" else handle(cmd)
+        results = []
+        self.board.saved.connect(results.append)
+        self.board.set_value("axis.0.power", 9000)
+        self.board.save_to_flash()
+        wait(150)
+        self.assertEqual(results, [False])
+        self.assertTrue(self.board.dirty)
+
+        self.fake._handle = handle
+        self.board.save_to_flash()
+        wait(150)
+        self.assertEqual(results, [False, True])
+        self.assertFalse(self.board.dirty)
+
     def test_telemetry_and_estop(self):
         got = []
         self.board.telemetry.connect(got.append)

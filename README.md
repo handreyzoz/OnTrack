@@ -40,4 +40,7 @@ python main.py --demo   # placa simulada
 ```
 Testes: `python -m unittest discover -s tests -t .`
 
+No VS Code, rode a tarefa **Criar ambiente (.venv) e instalar dependências** (Terminal → Run Task) uma vez;
+depois o F5 abre o app e os testes aparecem na aba Testing.
+
 Para gerar o `.exe` e o instalador no Windows, dê dois cliques em `build.bat` (precisa do Python e, para o instalador, do [Inno Setup 6](https://jrsoftware.org/isinfo.php)).

@@ -24,8 +24,8 @@
       "name": "Testes",
       "type": "debugpy",
       "request": "launch",
-      "module": "pytest",
-      "args": ["-q", "tests"],
+      "module": "unittest",
+      "args": ["discover", "-s", "tests", "-t", "."],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "env": { "QT_QPA_PLATFORM": "offscreen" }

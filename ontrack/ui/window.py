@@ -92,6 +92,7 @@ class MainWindow(QMainWindow):
 
         self.board.state_changed.connect(self._on_state)
         self.board.dirty_changed.connect(self._on_dirty)
+        self.board.saved.connect(self._on_saved)
         self.board.telemetry.connect(self._on_tele)
         self.board.message.connect(lambda m: self.toast.show_message(m, 5000))
 
@@ -311,7 +312,12 @@ class MainWindow(QMainWindow):
         if self.board.state != CONNECTED:
             return
         self.board.save_to_flash()
-        self.toast.show_message("Ajustes gravados na placa")
+
+    def _on_saved(self, ok: bool):
+        if ok:
+            self.toast.show_message("Ajustes gravados na placa")
+        else:
+            self.toast.show_message("A placa não confirmou a gravação. Tente de novo.", 5000)
 
     def _on_profile_applied(self, name: str):
         self.profile_lbl.setText(f"Perfil: {name}" if name else "Sem perfil")
@@ -331,7 +337,7 @@ class MainWindow(QMainWindow):
             return False
         if r == QMessageBox.StandardButton.Save:
             self.board.save_to_flash()
-            self.board._flush()
+            self.board.flush()  # o "save" precisa sair antes de a porta fechar
         return True
 
     def closeEvent(self, e):

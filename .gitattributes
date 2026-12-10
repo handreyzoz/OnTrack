@@ -1,0 +1,2 @@
+# O cmd.exe pode errar os "goto" de um .bat com quebras de linha LF
+*.bat text eol=crlf

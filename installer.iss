@@ -1,7 +1,8 @@
 ; Instalador do OnTrack (Inno Setup 6)
 #define AppName "OnTrack"
+; A versão vem de ontrack/__init__.py (build.bat e o CI passam /DAppVersion=...)
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.0.0-dev"
 #endif
 
 [Setup]

@@ -81,6 +81,7 @@ class Board(QObject):
     unsupported = Signal(str)             # chave que o firmware não reconhece
     telemetry = Signal(dict)
     dirty_changed = Signal(bool)          # há mudanças não gravadas na placa
+    saved = Signal(bool)                  # resposta da placa ao "Gravar na placa"
     message = Signal(str)
 
     SEND_INTERVAL_MS = 10
@@ -213,10 +214,16 @@ class Board(QObject):
             self.transport.write(chunk)
         self._out.clear()
 
+    def flush(self):
+        """Envia agora o que está na fila (antes de desconectar, por exemplo)."""
+        self._send_timer.stop()
+        self._flush()
+
     def request(self, cls: str, cmd: str, instance: int = 0, type: str = GET,
-                adr: int | None = None, callback=None):
-        if callback:
-            self._callbacks.setdefault((cls, instance, cmd, type, adr), []).append(callback)
+                adr: int | None = None, callback=None, error=None):
+        """Lê um valor. `callback` recebe a resposta; `error`, a resposta ERR ou NOT_FOUND."""
+        if callback or error:
+            self._callbacks.setdefault((cls, instance, cmd, type, adr), []).append((callback, error))
         self._write(protocol.build(cls, cmd, instance, type, adr=adr))
 
     def send(self, cls: str, cmd: str, val: int, instance: int = 0, adr: int | None = None):
@@ -259,6 +266,11 @@ class Board(QObject):
 
     def apply(self, values: dict[str, int]):
         """Aplica um perfil inteiro, na ordem certa."""
+        # Um slider ainda em movimento não pode sobrescrever o perfil depois
+        self._throttle_timer.stop()
+        for key in values:
+            self._pending_set.pop(key, None)
+        self._send_pending()
         for p in settings.ALL:
             if p.key in values and p.key not in self.missing:
                 self.values[p.key] = int(values[p.key])
@@ -268,8 +280,15 @@ class Board(QObject):
         self.refresh()
 
     def save_to_flash(self):
+        self._throttle_timer.stop()
         self._send_pending()
-        self.request("sys", "save", callback=lambda r: r.ok and self._set_dirty(False))
+        self.request("sys", "save", callback=lambda r: self._on_saved(True),
+                     error=lambda r: self._on_saved(False))
+
+    def _on_saved(self, ok: bool):
+        if ok:
+            self._set_dirty(False)
+        self.saved.emit(ok)
 
     def _set_dirty(self, dirty: bool):
         if dirty != self.dirty:
@@ -337,13 +356,15 @@ class Board(QObject):
 
     def _dispatch(self, reply: Reply):
         key = f"{reply.cls}.{reply.instance}.{reply.cmd}"
-        cbs = self._callbacks.get((reply.cls, reply.instance, reply.cmd, reply.type, reply.adr))
+        cb_key = (reply.cls, reply.instance, reply.cmd, reply.type, reply.adr)
+        cbs = self._callbacks.get(cb_key)
         if cbs:
-            cb = cbs.pop(0)
+            on_ok, on_error = cbs.pop(0)
             if not cbs:
-                del self._callbacks[(reply.cls, reply.instance, reply.cmd, reply.type, reply.adr)]
-            if reply.ok:
-                cb(reply)
+                del self._callbacks[cb_key]
+            handler = on_ok if reply.ok else on_error
+            if handler:
+                handler(reply)
             return
 
         if not reply.ok:
