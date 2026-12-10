@@ -14,6 +14,7 @@ mas mostra só o que importa no dia a dia.
 - **Perfis**: um por jogo, aplicados com um clique. Importa o `profiles.json` do configurador oficial.
 - **Gravar na placa** (Ctrl+S) e **Parar motor** sempre à mão no topo.
 - **Modo demonstração** para ver tudo sem o volante: `OnTrack.exe --demo`.
+- **Atualizar app** no rodapé da barra lateral: procura uma versão nova, baixa e instala sozinho.
 
 Clique no valor de qualquer ajuste para digitar um número exato. O ícone ↺ volta ao padrão do firmware.
 Os ajustes valem na hora; para continuarem depois de desligar a placa, use **Gravar na placa**.
@@ -26,6 +27,17 @@ Os ajustes valem na hora; para continuarem depois de desligar a placa, use **Gra
 Baixe `OnTrack-Setup.exe` em **Actions → Build OnTrack → Artifacts → OnTrack-Setup** e execute.
 
 Feche o configurador oficial antes de abrir este: só um programa pode usar a porta da placa por vez.
+
+## Atualizações
+O botão **Atualizar app** consulta o último *release* do GitHub (sem login, então o repositório precisa ser público),
+compara com a versão instalada, baixa o `OnTrack-Setup.exe` anexado ao release, confere o arquivo e instala
+em modo silencioso. O app fecha antes e abre de novo sozinho quando a instalação termina.
+
+Para publicar uma versão:
+1. Suba o número em `ontrack/__init__.py` (por exemplo `0.2.0`).
+2. Crie um release com a tag `v0.2.0` e anexe o `OnTrack-Setup.exe` gerado por essa versão.
+
+Rodando pelo código (`python main.py`), o botão só avisa que há versão nova; atualize com `git pull`.
 
 ## Compatibilidade
 Feito e conferido com o firmware OpenFFBoard **v1.17**, modo FFB Wheel e driver TMC4671.

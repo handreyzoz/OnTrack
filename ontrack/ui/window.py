@@ -1,16 +1,18 @@
 """Janela principal: barra lateral, topo com ações e as telas."""
 
+import html
 import os
 
-from PySide6.QtCore import QSettings, QSize, QStandardPaths, Qt, QTimer
+from PySide6.QtCore import QEventLoop, QObject, QSettings, QSize, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import (QButtonGroup, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
-                               QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QButtonGroup, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QProgressDialog,
+                               QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
-from .. import __version__, settings
+from .. import __version__, settings, updater
 from ..board import CONNECTED, CONNECTING, DISCONNECTED, Board, list_ports
 from ..demo import DemoTransport
 from ..profiles import ProfileStore
+from ..updater import Release, Updater
 from . import icons, theme
 from .pages import ConnectPage, DashboardPage, ProfilesPage, SettingsPage, scroll
 from .widgets import Toast, label
@@ -43,6 +45,13 @@ class MainWindow(QMainWindow):
         self.store = ProfileStore(os.path.join(data_dir(), "profiles.json"))
         self._busy_port: str | None = None
         self._failed_ports: set[str] = set()
+        self._updating = False
+        self._progress: QProgressDialog | None = None
+        self.updater = Updater(parent=self)
+        self.updater.checked.connect(self._on_update_checked)
+        self.updater.progress.connect(self._on_update_progress)
+        self.updater.downloaded.connect(self._on_update_downloaded)
+        self.updater.failed.connect(self._on_update_failed)
 
         root = QWidget()
         root.setObjectName("root")
@@ -167,9 +176,20 @@ class MainWindow(QMainWindow):
         bl.addWidget(self.disconnect_btn)
         lay.addWidget(box)
         lay.addSpacing(6)
-        ver = label(f"v{__version__}", "faint")
-        ver.setContentsMargins(8, 0, 0, 0)
-        lay.addWidget(ver)
+        foot = QHBoxLayout()
+        foot.setContentsMargins(8, 0, 0, 0)
+        foot.addWidget(label(f"v{__version__}", "faint"))
+        foot.addStretch()
+        self.update_btn = QPushButton()
+        self.update_btn.setObjectName("update")
+        self.update_btn.setIcon(icons.icon("refresh", theme.MUTED, 12))
+        self.update_btn.setIconSize(QSize(12, 12))
+        self.update_btn.setToolTip("Procura uma versão nova do OnTrack e instala")
+        self.update_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.update_btn.clicked.connect(self._check_update)
+        foot.addWidget(self.update_btn)
+        lay.addLayout(foot)
+        self._update_idle()
         return side
 
     def _build_topbar(self) -> QWidget:
@@ -324,7 +344,7 @@ class MainWindow(QMainWindow):
         if name and self.board.state == CONNECTED and self.sender() is not None:
             self.toast.show_message(f"Perfil \"{name}\" aplicado. Grave na placa para manter ao desligar.")
 
-    # ---------- saída ----------
+    # ---------- ajustes não gravados ----------
 
     def _confirm_unsaved(self, action: str) -> bool:
         if not self.board.dirty or self.board.demo:
@@ -335,13 +355,123 @@ class MainWindow(QMainWindow):
             QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel)
         if r == QMessageBox.StandardButton.Cancel:
             return False
-        if r == QMessageBox.StandardButton.Save:
-            self.board.save_to_flash()
-            self.board.flush()  # o "save" precisa sair antes de a porta fechar
+        if r == QMessageBox.StandardButton.Save and not self._save_and_wait():
+            QMessageBox.warning(
+                self, "Ajustes não gravados",
+                "A placa não confirmou a gravação. Tente gravar de novo, ou escolha Descartar para seguir sem gravar.")
+            return False
         return True
 
+    def _save_and_wait(self) -> bool:
+        """Grava e espera a resposta da placa antes de a porta fechar."""
+        result: list[bool] = []
+        loop = QEventLoop()
+
+        def done(ok: bool):
+            result.append(ok)
+            loop.quit()
+
+        # A placa avisa em até SAVE_TIMEOUT_MS; o limite aqui cobre uma desconexão no meio
+        limit = QTimer(singleShot=True, interval=self.board.SAVE_TIMEOUT_MS + 1000)
+        limit.timeout.connect(loop.quit)
+        conn = self.board.saved.connect(done)
+        self.board.save_to_flash()
+        self.board.flush()
+        if not result:
+            limit.start()
+            loop.exec()
+        limit.stop()
+        # Pela conexão: board.saved.disconnect(done) cai no Board.disconnect() quando o PySide falha
+        QObject.disconnect(conn)
+        return bool(result) and result[0]
+
+    # ---------- atualização ----------
+
+    def _update_idle(self):
+        self.update_btn.setEnabled(True)
+        self.update_btn.setText(" Atualizar app")
+
+    def _check_update(self):
+        self.update_btn.setEnabled(False)
+        self.update_btn.setText(" Procurando…")
+        self.updater.check()
+
+    def _on_update_checked(self, release: Release | None):
+        self._update_idle()
+        if release is None:
+            self.toast.show_message(f"Você já está na versão mais recente (v{__version__}).")
+            return
+        notes = release.notes if len(release.notes) <= 700 else release.notes[:700] + "…"
+        text = (f"<b>OnTrack v{html.escape(release.version)} disponível</b><br>"
+                f"Você está na v{__version__}.")
+        if notes:
+            text += "<br><br>" + html.escape(notes).replace("\n", "<br>")
+        box = QMessageBox(self)
+        box.setWindowTitle("Atualizar OnTrack")
+        box.setTextFormat(Qt.TextFormat.RichText)
+        if not updater.can_install():
+            box.setText(text + "<br><br>Você está rodando pelo código: atualize com <b>git pull</b>.")
+            box.exec()
+            return
+        box.setText(text + "<br><br>O OnTrack fecha, instala a versão nova e abre de novo sozinho.")
+        go = box.addButton("Atualizar agora", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Depois", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is not go or not self._confirm_unsaved("atualizar"):
+            return
+        self._download_update(release)
+
+    def _download_update(self, release: Release):
+        dlg = QProgressDialog(f"Baixando o OnTrack v{release.version}…", "Cancelar", 0, 100, self)
+        dlg.setWindowTitle("Atualizar OnTrack")
+        dlg.setWindowModality(Qt.WindowModality.WindowModal)
+        dlg.setMinimumDuration(0)
+        dlg.setAutoClose(False)
+        dlg.setAutoReset(False)
+        dlg.canceled.connect(self._cancel_update)
+        dlg.setValue(0)
+        dlg.show()
+        self._progress = dlg
+        self.update_btn.setEnabled(False)
+        self.update_btn.setText(" Baixando…")
+        self.updater.download(release)
+
+    def _close_progress(self):
+        if self._progress:
+            dlg, self._progress = self._progress, None
+            dlg.hide()  # hide(), não close(): close() emitiria canceled
+            dlg.deleteLater()
+
+    def _cancel_update(self):
+        self.updater.cancel()
+        self._close_progress()
+        self._update_idle()
+
+    def _on_update_progress(self, received: int, total: int):
+        if self._progress and total > 0:
+            self._progress.setValue(min(100, received * 100 // total))
+
+    def _on_update_downloaded(self, path: str):
+        self._close_progress()
+        try:
+            updater.launch_installer(path)
+        except OSError:
+            self._update_idle()
+            QMessageBox.warning(self, "Atualizar OnTrack",
+                                "O instalador não abriu. Se o Windows pedir permissão, aceite para atualizar.")
+            return
+        self._updating = True  # os ajustes já foram tratados antes de baixar
+        self.close()
+
+    def _on_update_failed(self, message: str):
+        self._close_progress()
+        self._update_idle()
+        self.toast.show_message(message, 5000)
+
+    # ---------- saída ----------
+
     def closeEvent(self, e):
-        if not self._confirm_unsaved("sair"):
+        if not self._updating and not self._confirm_unsaved("sair"):
             e.ignore()
             return
         self.prefs.setValue("geometry", self.saveGeometry())

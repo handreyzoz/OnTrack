@@ -1,8 +1,9 @@
 ; Instalador do OnTrack (Inno Setup 6)
 #define AppName "OnTrack"
-; A versão vem de ontrack/__init__.py (build.bat e o CI passam /DAppVersion=...)
+; A versão vem de ontrack/__init__.py: build.bat e o CI passam /DAppVersion=...
+; Sem ela o instalador sairia com a versão errada, e o app compara versões para se atualizar.
 #ifndef AppVersion
-  #define AppVersion "0.0.0-dev"
+  #error Gere pelo build.bat ou passe /DAppVersion=x.y.z (a versao fica em ontrack/__init__.py)
 #endif
 
 [Setup]
@@ -41,3 +42,11 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\OnTrack.exe"; Tasks: desktopi
 
 [Run]
 Filename: "{app}\OnTrack.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; Atualização pelo próprio app (instalação silenciosa com /RELAUNCH=1): abre o OnTrack de novo no fim
+Filename: "{app}\OnTrack.exe"; Flags: nowait runasoriginaluser; Check: Relaunch
+
+[Code]
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
