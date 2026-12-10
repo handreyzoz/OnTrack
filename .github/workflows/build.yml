@@ -19,7 +19,9 @@ jobs:
       - name: Instalar Inno Setup
         run: choco install innosetup -y --no-progress
       - name: Gerar instalador
-        run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss'
+        run: |
+          $version = python -c "import ontrack; print(ontrack.__version__)"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" installer.iss
       - uses: actions/upload-artifact@v4
         with:
           name: OnTrack-Setup

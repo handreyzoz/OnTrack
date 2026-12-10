@@ -11,7 +11,8 @@ if not exist "%ISCC%" (
   pause
   exit /b 0
 )
-"%ISCC%" installer.iss || goto :erro
+for /f %%v in ('python -c "import ontrack; print(ontrack.__version__)"') do set VERSION=%%v
+"%ISCC%" /DAppVersion=%VERSION% installer.iss || goto :erro
 echo.
 echo Instalador pronto: dist\OnTrack-Setup.exe
 pause

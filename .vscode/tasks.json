@@ -5,9 +5,9 @@
       "label": "Criar ambiente (.venv) e instalar dependências",
       "type": "shell",
       "windows": {
-        "command": "python -m venv .venv; .venv\\Scripts\\python -m pip install -r requirements.txt pytest"
+        "command": "python -m venv .venv; .venv\\Scripts\\python -m pip install -r requirements.txt"
       },
-      "command": "python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt pytest",
+      "command": "python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt",
       "problemMatcher": []
     },
     {
@@ -20,8 +20,8 @@
     {
       "label": "Rodar testes",
       "type": "shell",
-      "windows": { "command": ".venv\\Scripts\\python -m pytest -q tests" },
-      "command": ".venv/bin/python -m pytest -q tests",
+      "windows": { "command": ".venv\\Scripts\\python -m unittest discover -s tests -t ." },
+      "command": ".venv/bin/python -m unittest discover -s tests -t .",
       "group": { "kind": "test", "isDefault": true },
       "problemMatcher": []
     },
