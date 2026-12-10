@@ -5,7 +5,7 @@ rem "build.bat nopause" termina sem esperar uma tecla (usado pela tarefa do VS C
 set NOPAUSE=
 if /i "%~1"=="nopause" set NOPAUSE=1
 python -m pip install -r requirements.txt || goto :erro_python
-python -m PyInstaller --noconfirm --windowed --name OnTrack --icon ontrack.ico main.py || goto :erro
+python -m PyInstaller --noconfirm --windowed --name OnTrack --icon ontrack.ico --add-data "ontrack\ui\volante.svg;ontrack\ui" main.py || goto :erro
 set ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe
 if not exist "%ISCC%" set ISCC=%LocalAppData%\Programs\Inno Setup 6\ISCC.exe
 if not exist "%ISCC%" (

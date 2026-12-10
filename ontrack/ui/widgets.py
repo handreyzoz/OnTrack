@@ -329,14 +329,18 @@ class WheelGauge(QWidget):
         p.setBrush(qc(theme.TEXT))
         p.drawEllipse(dot, 4.5, 4.5)
 
-        # volante estilo fórmula, girando junto com o real
+        # volante estilo fórmula (volante.svg), girando junto com o real
         r = R - 14
         p.save()
         p.translate(c)
         p.rotate(self.angle)
-        k = r / formula_wheel.EXTENT
-        p.scale(k, k)
-        formula_wheel.draw(p, self.angle, self.torque, self.range, self.active, self.tele)
+        if formula_wheel.svg_renderer():
+            formula_wheel.draw_svg(p, r / formula_wheel.SVG_EXTENT, self.devicePixelRatioF(),
+                                   self.angle, self.torque, self.range, self.active, self.tele)
+        else:  # sem o SVG, o volante desenhado em código
+            k = r / formula_wheel.EXTENT
+            p.scale(k, k)
+            formula_wheel.draw(p, self.angle, self.torque, self.range, self.active, self.tele)
         p.restore()
 
         # ângulo fixo no vão de baixo do arco
