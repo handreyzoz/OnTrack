@@ -13,7 +13,7 @@ mas mostra só o que importa no dia a dia.
 ![Painel](docs/painel.png)
 
 ## O que tem
-- **Painel ao vivo**: volante estilo fórmula que gira com o real (a tela mostra ângulo e torque, os LEDs de cima acendem com o torque e os das laterais na parada de emergência), torque, gráfico dos últimos segundos, corrente, temperatura, tensão e estado do FFB.
+- **Painel ao vivo**: volante estilo fórmula que gira com o real (a tela mostra o ângulo, os LEDs de cima acendem com o torque e os das laterais na parada de emergência), torque, gráfico dos últimos segundos, corrente, temperatura, tensão e estado do FFB.
 - **Força e rotação**: força máxima (em % e ampères), rotação com atalhos (360°, 540°, 900°, 1080°), força dos efeitos do jogo, curva de força, limite de velocidade, rigidez do batente, inverter direção.
 - **Efeitos**: mola sem jogo, amortecimento, atrito e inércia do volante, e o ganho de cada efeito do jogo.
 - **Filtros**: filtro da força constante, filtros dos efeitos condicionais (padrão ou personalizado) e filtro de torque do TMC4671.

@@ -12,6 +12,7 @@ marca/
 │   └── ontrack-icone-512.png / -256.png
 ├── splash/
 │   ├── tela-inicio.html                       tela de início da versão atual (abra no navegador)
+│   ├── frases-carregamento.txt                frases engraçadas sorteadas na linha de status
 │   └── artes/0.2.1.jpg                        arte da 0.2.1
 └── animacao/
     └── largada.html                           animação "Largada" em loop
@@ -56,6 +57,16 @@ Janela sem moldura de **900 × 520 px**, cantos arredondados de 10 px, fundo `#0
 ### Arte nova a cada versão
 
 Salve a imagem em `splash/artes/<versão>.jpg` (ex.: `0.3.0.jpg`). A tela não mostra crédito da arte.
+
+### Frases de carregamento
+
+A tela de início é mais apresentação do que carregamento: em vez de nomes de arquivo, a linha de status
+mostra frases engraçadas do mundo das corridas, sorteadas de `splash/frases-carregamento.txt`
+(uma por linha; `#` é comentário). As frases depois de `# [fim]` aparecem só no final, quando o app abre.
+
+- Troca de frase a cada ~0,8 s, com um fade curto; nenhuma repete na mesma abertura.
+- Evite repetir as frases da abertura anterior.
+- Mantenha cada frase com até ~50 caracteres, para caber em uma linha.
 
 ## Animação "Largada"
 

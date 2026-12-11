@@ -5,12 +5,11 @@ Uso: python main.py            (procura o volante pela USB)
 """
 
 import sys
-import time
 
 from PySide6.QtCore import QCoreApplication, QTimer
 from PySide6.QtWidgets import QApplication
 
-SPLASH_MIN_MS = 1800  # tempo mínimo da tela de início: a animação do logo termina em ~0,8 s
+SPLASH_MIN_MS = 2400  # tempo mínimo da tela de início: dá umas três frases (uma a cada 0,8 s)
 
 
 def main():
@@ -20,7 +19,7 @@ def main():
     demo = "--demo" in sys.argv
 
     from ontrack.ui import brand, theme
-    from ontrack.ui.splash import ENTRY_S, Splash
+    from ontrack.ui.splash import ENTRY_S, PHRASE_FADE_MS, PHRASE_MS, Splash
 
     app.setStyle("Fusion")
     app.setFont(theme.app_font())
@@ -30,21 +29,17 @@ def main():
     splash = Splash()
     splash.show()
     app.processEvents()
-    started = time.monotonic()
     windows = []  # a janela principal precisa de uma referência viva enquanto o app roda
 
     def build():
-        # Montar a janela ocupa a interface por alguns décimos de segundo; por isso só depois
-        # da entrada do logo, para a animação não engasgar.
-        splash.set_status("Carregando configurações…")
         from ontrack.ui.window import MainWindow
         win = MainWindow(demo=demo)
         windows.append(win)
-        splash.set_status("Iniciando a placa de demonstração…" if demo else "Procurando a placa…")
-        elapsed = int((time.monotonic() - started) * 1000)
-        QTimer.singleShot(max(0, SPLASH_MIN_MS - elapsed), lambda: splash.finish(win))
+        splash.finish(win, SPLASH_MIN_MS)
 
-    QTimer.singleShot(round(ENTRY_S * 1000), build)
+    # Montar a janela ocupa a interface por alguns décimos de segundo: só depois da entrada do
+    # logo e da primeira troca de frase, para nenhuma animação engasgar.
+    QTimer.singleShot(max(round(ENTRY_S * 1000), PHRASE_MS + PHRASE_FADE_MS) + 50, build)
     sys.exit(app.exec())
 
 
