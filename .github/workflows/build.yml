@@ -24,7 +24,7 @@ jobs:
         run: |
           $version = python -c "import ontrack; print(ontrack.__version__)"
           if ("v$version" -ne $env:TAG) { throw "A tag $env:TAG nao bate com a versao $version de ontrack/__init__.py" }
-      - run: pyinstaller --noconfirm --windowed --name OnTrack --icon ontrack.ico --add-data "ontrack\ui\volante.svg;ontrack\ui" main.py
+      - run: pyinstaller --noconfirm --windowed --name OnTrack --icon ontrack.ico --add-data "ontrack\ui\volante.png;ontrack\ui" main.py
       - name: Instalar Inno Setup
         run: choco install innosetup -y --no-progress
       - name: Gerar instalador

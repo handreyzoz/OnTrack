@@ -1,95 +1,93 @@
 """Volante estilo fórmula do painel, com tela e LEDs ao vivo.
 
-O desenho vem de volante.svg (draw_svg). Se o arquivo faltar, cai no volante desenhado
-em código (draw), em "unidades" (y para baixo) com o centro na origem: ~210 de largura,
-~135 de altura, tudo dentro de um círculo de raio EXTENT em qualquer rotação.
+O volante vem da foto volante.png (draw_photo): a tela da foto é coberta pela tela ao vivo e
+os LEDs dela acendem com o torque. Se o arquivo faltar, cai no volante desenhado em código
+(draw), em "unidades" (y para baixo) com o centro na origem: ~210 de largura, ~135 de altura,
+tudo dentro de um círculo de raio EXTENT em qualquer rotação.
 """
 
 import math
 import os
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import (QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath,
+from PySide6.QtGui import (QBrush, QColor, QFont, QImage, QLinearGradient, QPainter, QPainterPath,
                            QPainterPathStroker, QPen, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtSvg import QSvgRenderer
 
 from . import theme
 from .theme import qc
 
 EXTENT = 108
 
-# Volante em SVG (coordenadas do próprio SVG, 970 x 700)
-SVG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "volante.svg")
-SVG_CENTER = QPointF(485, 356)          # meio do desenho: o volante gira em torno daqui
-SVG_EXTENT = 430                        # raio que cobre o desenho em qualquer rotação
-SVG_SCREEN = QRectF(331, 128, 308, 170)  # vidro da tela
-SVG_TOP_LEDS = [QPointF(375 + 20 * i, 95) for i in range(12)]
-SVG_TOP_COLORS = [theme.GREEN] * 4 + [theme.YELLOW] * 4 + [theme.RED] * 3 + ["#5B86FF"]
-SVG_SIDE_LEDS = [QPointF(x, 104 + 20 * i) for x in (298, 672) for i in range(4)]
-SCREEN_UNITS_H = 49                     # altura da tela em que _screen foi desenhada
+# Volante em foto (pixels da própria imagem, 512 x 350, fundo transparente)
+PHOTO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "volante.png")
+PHOTO_CENTER = QPointF(255.5, 174.5)            # meio da imagem: o volante gira em torno daqui
+PHOTO_EXTENT = 270                              # raio que cobre a imagem em qualquer rotação
+PHOTO_SCREEN = QRectF(154.5, 26.5, 202, 115.5)  # tela
+PHOTO_TOP_LEDS = [QPointF(187.3 + 12.36 * i, 13.9) for i in range(12)]
+PHOTO_SIDE_LEDS = [QPointF(x, 19.2 + 12.3 * i) for x in (140.5, 370.1) for i in range(4)]
+PHOTO_LED_R = 3.6
+TOP_LED_COLORS = [theme.GREEN] * 4 + [theme.YELLOW] * 4 + [theme.RED] * 3 + ["#5B86FF"]
+SCREEN_UNITS_H = 49                             # altura da tela em que _screen foi desenhada
 
-_svg: QSvgRenderer | None = None
-_svg_failed = False
-_svg_cache: tuple | None = None         # ((escala, dpr), pixmap)
+_photo: QImage | None = None
+_photo_failed = False
+_photo_cache: tuple | None = None               # ((escala, dpr), pixmap)
 
 
-def svg_renderer() -> QSvgRenderer | None:
-    """O SVG do volante, ou None se ele não existir ou não abrir."""
-    global _svg, _svg_failed
-    if _svg is None and not _svg_failed:
-        r = QSvgRenderer(SVG_PATH)
-        if r.isValid():
-            _svg = r
+def photo() -> QImage | None:
+    """A foto do volante, ou None se ela não existir ou não abrir."""
+    global _photo, _photo_failed
+    if _photo is None and not _photo_failed:
+        im = QImage(PHOTO_PATH)
+        if im.isNull():
+            _photo_failed = True
         else:
-            _svg_failed = True
-    return _svg
+            _photo = im.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+    return _photo
 
 
-def _svg_pixmap(scale: float, dpr: float) -> QPixmap:
-    """O desenho do SVG já renderizado nesta escala. Renderizar o SVG custa ~15 ms;
-    girar uma imagem pronta, quase nada, e o painel redesenha 25 vezes por segundo."""
-    global _svg_cache
+def _photo_pixmap(scale: float, dpr: float) -> QPixmap:
+    """A foto já reduzida para esta escala, com filtro suave. Assim cada quadro só gira
+    uma imagem pronta, e o painel redesenha 25 vezes por segundo."""
+    global _photo_cache
     key = (round(scale, 4), dpr)
-    if _svg_cache is None or _svg_cache[0] != key:
-        r = svg_renderer()
-        vb = r.viewBoxF()
-        pm = QPixmap(math.ceil(vb.width() * scale * dpr), math.ceil(vb.height() * scale * dpr))
+    if _photo_cache is None or _photo_cache[0] != key:
+        im = photo()
+        scaled = im.scaled(max(1, round(im.width() * scale * dpr)), max(1, round(im.height() * scale * dpr)),
+                           Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        pm = QPixmap.fromImage(scaled)
         pm.setDevicePixelRatio(dpr)
-        pm.fill(Qt.GlobalColor.transparent)
-        p = QPainter(pm)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.scale(scale, scale)
-        r.render(p, vb)
-        p.end()
-        _svg_cache = (key, pm)
-    return _svg_cache[1]
+        _photo_cache = (key, pm)
+    return _photo_cache[1]
 
 
-def draw_svg(p: QPainter, scale: float, dpr: float, angle: float, torque: float, rng: int,
-             active: bool = True, tele: dict | None = None):
-    """Desenha o volante do SVG centrado na origem do painter (já girado), em `scale` px por unidade."""
+def draw_photo(p: QPainter, scale: float, dpr: float, angle: float, torque: float, rng: int,
+               active: bool = True, tele: dict | None = None):
+    """Desenha o volante da foto centrado na origem do painter (já girado), em `scale` px por pixel da foto."""
     tele = tele or {}
     p.save()
     p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-    p.drawPixmap(QPointF(-SVG_CENTER.x() * scale, -SVG_CENTER.y() * scale), _svg_pixmap(scale, dpr))
+    p.drawPixmap(QPointF(-PHOTO_CENTER.x() * scale, -PHOTO_CENTER.y() * scale), _photo_pixmap(scale, dpr))
     p.scale(scale, scale)
-    p.translate(-SVG_CENTER.x(), -SVG_CENTER.y())
+    p.translate(-PHOTO_CENTER.x(), -PHOTO_CENTER.y())
 
-    # LEDs de cima acendem com o torque; os das laterais, com a parada de emergência
-    lit = round(min(1.0, abs(torque)) * len(SVG_TOP_LEDS)) if active else 0
-    for i, (c, color) in enumerate(zip(SVG_TOP_LEDS, SVG_TOP_COLORS)):
-        if i < lit:
-            _glow_dot(p, c, 4.6, color)
+    # LEDs de cima acendem com o torque; os das laterais, com a parada de emergência.
+    # Apagados ficam escuros, por cima dos pontos brancos da foto.
+    lit = round(min(1.0, abs(torque)) * len(PHOTO_TOP_LEDS)) if active else 0
+    for i, (c, color) in enumerate(zip(PHOTO_TOP_LEDS, TOP_LED_COLORS)):
+        _glow_dot(p, c, PHOTO_LED_R, color, i < lit)
     stopped = tele.get("estop") == 1
-    if stopped:
-        for c in SVG_SIDE_LEDS:
-            _glow_dot(p, c, 4.6, theme.RED)
+    for c in PHOTO_SIDE_LEDS:
+        _glow_dot(p, c, PHOTO_LED_R, theme.RED, stopped)
 
-    # tela: o mesmo conteúdo do volante desenhado em código, ajustado à altura do vidro
-    s = SVG_SCREEN.height() / SCREEN_UNITS_H
-    p.translate(SVG_SCREEN.topLeft())
+    # tela: cobre a da foto com o mesmo conteúdo do volante desenhado em código
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(qc("#05070A"))
+    p.drawRoundedRect(PHOTO_SCREEN.adjusted(-0.5, -0.5, 0.5, 0.5), 2, 2)
+    s = PHOTO_SCREEN.height() / SCREEN_UNITS_H
+    p.translate(PHOTO_SCREEN.topLeft())
     p.scale(s, s)
-    scr = QRectF(0, 0, SVG_SCREEN.width() / s, SCREEN_UNITS_H)
+    scr = QRectF(0, 0, PHOTO_SCREEN.width() / s, SCREEN_UNITS_H)
     if active:
         _screen(p, scr, angle, torque, rng, tele)
     else:
