@@ -12,10 +12,11 @@ BORDER_HI = "#323A48"
 TEXT = "#E9ECF2"
 MUTED = "#8C95A8"
 FAINT = "#586074"
-# Vermelho da marca só em botão, slider e seleção. Texto vermelho fica reservado para
-# erro e alerta (RED): por isso os números dos ajustes são brancos.
+# Vermelho da marca só em botão, slider, borda e ícone de seleção. Texto vermelho fica reservado
+# para erro e alerta (RED): números dos ajustes e itens selecionados têm texto branco (vermelho
+# em cima do fundo vermelho escuro da seleção fica difícil de ler).
 ACCENT = "#E10600"      # vermelho da marca (marca/README.md)
-ACCENT_HI = "#FF2D20"   # hover e texto de item selecionado
+ACCENT_HI = "#FF2D20"   # hover e ícone do item selecionado
 ACCENT_DIM = "#3A100D"  # fundo de item selecionado
 CYAN = "#3CCFEF"
 GREEN = "#3DD68C"
@@ -57,7 +58,7 @@ QPushButton#nav {{
     color: {MUTED}; font-size: 13px; font-weight: 600;
 }}
 QPushButton#nav:hover {{ background: {CARD}; color: {TEXT}; }}
-QPushButton#nav:checked {{ background: {ACCENT_DIM}; color: {ACCENT_HI}; }}
+QPushButton#nav:checked {{ background: {ACCENT_DIM}; color: #FFFFFF; }}
 
 #pageTitle {{ font-size: 24px; font-weight: 700; }}
 #pageSub {{ color: {MUTED}; font-size: 13px; }}
@@ -74,7 +75,7 @@ QPushButton#nav:checked {{ background: {ACCENT_DIM}; color: {ACCENT_HI}; }}
 #value:disabled {{ color: {FAINT}; }}
 #bigValue {{ font-size: 26px; font-weight: 700; }}
 #unit {{ color: {MUTED}; font-size: 12px; }}
-#badge {{ background: {ACCENT_DIM}; color: {ACCENT_HI}; border-radius: 9px; padding: 2px 9px; font-size: 11px; font-weight: 700; }}
+#badge {{ background: {ACCENT_DIM}; color: #FFFFFF; border-radius: 9px; padding: 2px 9px; font-size: 11px; font-weight: 700; }}
 #chip {{ background: {INPUT}; color: {MUTED}; border-radius: 9px; padding: 3px 9px; font-size: 11px; }}
 
 QPushButton {{
@@ -98,9 +99,9 @@ QPushButton#estop:checked {{ background: {RED}; color: white; }}
 QPushButton#estop:disabled {{ border-color: {BORDER}; color: {FAINT}; background: transparent; }}
 QPushButton#preset {{ padding: 4px 10px; border-radius: 8px; font-size: 12px; color: {MUTED}; background: {INPUT}; border: 1px solid {BORDER}; }}
 QPushButton#preset:hover {{ color: {TEXT}; border-color: {BORDER_HI}; }}
-QPushButton#preset:checked {{ color: {ACCENT_HI}; border-color: {ACCENT}; background: {ACCENT_DIM}; }}
+QPushButton#preset:checked {{ color: #FFFFFF; border-color: {ACCENT}; background: {ACCENT_DIM}; }}
 QPushButton#seg {{ padding: 7px 14px; border-radius: 8px; background: {INPUT}; border: 1px solid {BORDER}; color: {MUTED}; }}
-QPushButton#seg:checked {{ background: {ACCENT_DIM}; border-color: {ACCENT}; color: {ACCENT_HI}; }}
+QPushButton#seg:checked {{ background: {ACCENT_DIM}; border-color: {ACCENT}; color: #FFFFFF; }}
 QToolButton#reset {{ border: none; border-radius: 6px; padding: 3px; }}
 QToolButton#reset:hover {{ background: {INPUT}; }}
 QToolButton#more {{ border: none; border-radius: 8px; padding: 6px; }}
@@ -131,7 +132,7 @@ QComboBox, QLineEdit, QSpinBox {{
 }}
 QComboBox:focus, QLineEdit:focus, QSpinBox:focus {{ border-color: {ACCENT}; }}
 QComboBox::drop-down {{ border: none; width: 22px; }}
-QComboBox QAbstractItemView {{ background: {CARD_HI}; border: 1px solid {BORDER_HI}; selection-background-color: {ACCENT_DIM}; selection-color: {ACCENT_HI}; padding: 4px; }}
+QComboBox QAbstractItemView {{ background: {CARD_HI}; border: 1px solid {BORDER_HI}; selection-background-color: {ACCENT_DIM}; selection-color: #FFFFFF; padding: 4px; }}
 
 QMenu {{ background: {CARD_HI}; border: 1px solid {BORDER_HI}; border-radius: 10px; padding: 6px; }}
 QMenu::item {{ padding: 7px 18px; border-radius: 6px; }}
