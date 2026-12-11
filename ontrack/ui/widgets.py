@@ -338,21 +338,12 @@ class WheelGauge(QWidget):
         p.rotate(self.angle)
         if formula_wheel.photo():
             formula_wheel.draw_photo(p, r / formula_wheel.PHOTO_EXTENT, self.devicePixelRatioF(),
-                                     self.angle, self.torque, self.range, self.active, self.tele)
+                                     self.angle, self.torque, self.active, self.tele)
         else:  # sem a foto, o volante desenhado em código
             k = r / formula_wheel.EXTENT
             p.scale(k, k)
-            formula_wheel.draw(p, self.angle, self.torque, self.range, self.active, self.tele)
+            formula_wheel.draw(p, self.angle, self.torque, self.active, self.tele)
         p.restore()
-
-        # ângulo fixo no vão de baixo do arco
-        f = QFont(self.font())
-        f.setPixelSize(max(14, int(R * 0.12)))
-        f.setBold(True)
-        p.setFont(f)
-        p.setPen(qc(theme.TEXT if self.active else theme.FAINT))
-        p.drawText(QRectF(c.x() - R * 0.4, c.y() + R * 0.82, R * 0.8, R * 0.2),
-                   Qt.AlignmentFlag.AlignCenter, f"{self.angle:.0f}°")
 
 
 class TorqueBar(QWidget):

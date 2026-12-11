@@ -62,7 +62,7 @@ def _photo_pixmap(scale: float, dpr: float) -> QPixmap:
     return _photo_cache[1]
 
 
-def draw_photo(p: QPainter, scale: float, dpr: float, angle: float, torque: float, rng: int,
+def draw_photo(p: QPainter, scale: float, dpr: float, angle: float, torque: float,
                active: bool = True, tele: dict | None = None):
     """Desenha o volante da foto centrado na origem do painter (já girado), em `scale` px por pixel da foto."""
     tele = tele or {}
@@ -81,7 +81,7 @@ def draw_photo(p: QPainter, scale: float, dpr: float, angle: float, torque: floa
     for c in PHOTO_SIDE_LEDS:
         _glow_dot(p, c, PHOTO_LED_R, theme.RED, stopped)
 
-    # tela: cobre a da foto com o mesmo conteúdo do volante desenhado em código
+    # tela: cobre a da foto e mostra o ângulo, como o volante desenhado em código
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(qc("#05070A"))
     p.drawRoundedRect(PHOTO_SCREEN.adjusted(-0.5, -0.5, 0.5, 0.5), PHOTO_SCREEN_RADIUS, PHOTO_SCREEN_RADIUS)
@@ -90,7 +90,7 @@ def draw_photo(p: QPainter, scale: float, dpr: float, angle: float, torque: floa
     p.scale(s, s)
     scr = QRectF(0, 0, PHOTO_SCREEN.width() / s, SCREEN_UNITS_H)
     if active:
-        _screen(p, scr, angle, torque, rng, tele)
+        _screen(p, scr, angle)
     else:
         _text(p, scr, "IGNITION OFF" if stopped else "SEM SINAL", 8.5, theme.TEXT if stopped else theme.FAINT)
     p.restore()
@@ -200,7 +200,7 @@ def _text(p: QPainter, rect: QRectF, text: str, size: float, color: str, bold: b
     p.restore()
 
 
-def draw(p: QPainter, angle: float, torque: float, rng: int, active: bool = True, tele: dict | None = None):
+def draw(p: QPainter, angle: float, torque: float, active: bool = True, tele: dict | None = None):
     """Desenha o volante na origem do painter já escalado em unidades."""
     tele = tele or {}
 
@@ -270,7 +270,7 @@ def draw(p: QPainter, angle: float, torque: float, rng: int, active: bool = True
     p.setBrush(qc("#020304"))
     p.drawRect(scr)
     if active:
-        _screen(p, scr, angle, torque, rng, tele)
+        _screen(p, scr, angle)
     else:
         _text(p, scr, "IGNITION OFF" if stopped else "SEM SINAL", 8.5, theme.TEXT if stopped else theme.FAINT)
 
@@ -347,72 +347,6 @@ def draw(p: QPainter, angle: float, torque: float, rng: int, active: bool = True
             _text(p, QRectF(x - 3, y - 9.6, 6, 2.6), "0", 2.2, color)
 
 
-def _box(p: QPainter, r: QRectF, color: str, filled: bool = False):
-    p.setPen(Qt.PenStyle.NoPen if filled else QPen(qc(color), 0.55))
-    p.setBrush(qc(color) if filled else Qt.BrushStyle.NoBrush)
-    p.drawRect(r)
-
-
-def _num(v, fmt: str) -> str:
-    return fmt.format(v) if isinstance(v, (int, float)) else "—"
-
-
-def _ffb(tele: dict) -> str:
-    return {1: "ON", -1: "STOP"}.get(tele.get("ffb"), "IDLE")
-
-
-def _screen(p: QPainter, scr: QRectF, angle: float, torque: float, rng: int, tele: dict):
-    """Tela no estilo das telas de corrida, com os dados do volante."""
-    x, y, w = scr.left() + 1.5, scr.top() + 1.5, scr.width() - 3
-    half = (w - 2) / 2
-
-    # linha de cima: duas caixas contornadas em ciano
-    rows = (("RANGE", f"{rng}°", "FFB", _ffb(tele)),
-            ("TEMP", _num(tele.get("temp"), "{:.0f}°C"), "VOLT", _num(tele.get("volts"), "{:.1f}")))
-    for i, (l1, v1, l2, v2) in enumerate(rows):
-        r = QRectF(x + i * (half + 2), y, half, 8)
-        _box(p, r, "#42C8F5")
-        _text(p, QRectF(r.x() + 1, r.y() + 0.3, r.width() / 2, 3), l1, 2.1, theme.TEXT, False, LEFT)
-        _text(p, QRectF(r.x() + 1, r.y() + 3.4, r.width() / 2, 4.2), v1, 3.4, theme.TEXT, True, LEFT)
-        _text(p, QRectF(r.center().x(), r.y() + 0.3, r.width() / 2 - 1, 3), l2, 2.1, theme.TEXT, False, RIGHT)
-        _text(p, QRectF(r.center().x(), r.y() + 3.4, r.width() / 2 - 1, 4.2), v2, 3.4,
-              "#42C8F5" if i else theme.TEXT, True, RIGHT)
-
-    # meio: caixa com ângulo e corrente; ângulo grande à direita
-    mid = QRectF(x, y + 10, half - 4, 15)
-    _box(p, mid, "#C9CED6")
-    p.setPen(QPen(qc("#C9CED6"), 0.4))
-    p.drawLine(QPointF(mid.center().x(), mid.top()), QPointF(mid.center().x(), mid.bottom()))
-    for j, (lab, val) in enumerate((("Ângulo", f"{angle:.0f}"), ("Amps", _num(tele.get("amps"), "{:.1f}")))):
-        cx = mid.x() + j * mid.width() / 2
-        _text(p, QRectF(cx, mid.y() + 1.5, mid.width() / 2, 3.5), lab, 2.3, theme.TEXT, True,
-              Qt.AlignmentFlag.AlignCenter, True)
-        _text(p, QRectF(cx, mid.y() + 5.5, mid.width() / 2, 7), val, 4.4, theme.TEXT)
-    _text(p, QRectF(x + half - 2, y + 9, half + 2, 17), f"{angle:.0f}°", 10.5, theme.TEXT)
-
-    # torque: faixa laranja e faixa azul
-    row = y + 27
-    _box(p, QRectF(x, row, half, 7.5), "#FF5A2E", True)
-    _text(p, QRectF(x + 1.5, row, half, 7.5), "Torque", 3.4, "#FFFFFF", False, LEFT, True)
-    _text(p, QRectF(x, row, half - 1.5, 7.5), f"{torque * 100:+.0f}%", 4.4, "#FFFFFF", True, RIGHT)
-    blue = QRectF(x + half + 2, row, half, 7.5)
-    _box(p, blue, "#3E7BFF", True)
-    _text(p, QRectF(blue.x() + 1.5, row, half, 7.5), "FORÇA", 3.4, "#FFFFFF", False, LEFT)
-    fill = blue.adjusted(14, 2.3, -1.5, -2.3)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(qc("#1C3E8C"))
-    p.drawRect(fill)
-    p.setBrush(qc("#FFFFFF"))
-    p.drawRect(QRectF(fill.x(), fill.y(), fill.width() * min(1.0, abs(torque)), fill.height()))
-
-    # caixinhas coloridas de baixo
-    cells = (("POS", f"{angle / (rng / 2) * 100:+.0f}", "#FFD23F"), ("TRQ", f"{abs(torque) * 100:.0f}", "#FF9F2E"),
-             ("RNG", str(rng), "#FF4D5E"), ("FFB", "1" if tele.get("ffb") == 1 else "0", "#C77DFF"),
-             ("HZ", str(tele.get("hidrate", 0)), "#42C8F5"), ("EST", str(tele.get("estop", 0)), "#3E7BFF"))
-    bw = (w - 5 * 1.2) / 6
-    for i, (lab, val, color) in enumerate(cells):
-        bx = x + i * (bw + 1.2)
-        _box(p, QRectF(bx, row + 9, bw, 2.6), color, True)
-        _text(p, QRectF(bx, row + 9, bw, 2.6), lab, 1.9, "#101114")
-        _box(p, QRectF(bx, row + 11.6, bw, 6.3), color)
-        _text(p, QRectF(bx, row + 11.6, bw, 6.3), val, 3.2, theme.TEXT)
+def _screen(p: QPainter, scr: QRectF, angle: float):
+    """Tela do volante: só o ângulo, grande. É o único lugar do app que mostra o ângulo."""
+    _text(p, scr, f"{angle:.0f}°", scr.height() * 0.46, theme.TEXT)
