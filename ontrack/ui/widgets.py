@@ -311,7 +311,7 @@ class WheelGauge(QWidget):
         sweep = -frac * 135
         grad = QConicalGradient(c, 90)
         grad.setColorAt(0, qc(theme.ACCENT_HI))
-        grad.setColorAt(0.5, qc("#FF3D2E"))
+        grad.setColorAt(0.5, qc(theme.ACCENT))
         grad.setColorAt(1, qc(theme.ACCENT_HI))
         p.setPen(QPen(QBrush(grad), 7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         if abs(sweep) > 0.5:

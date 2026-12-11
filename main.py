@@ -8,10 +8,9 @@ import sys
 import time
 
 from PySide6.QtCore import QCoreApplication, QTimer
-from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-SPLASH_MIN_MS = 1600  # tempo mínimo da tela de abertura; o app em si abre em ~0,6 s
+SPLASH_MIN_MS = 1800  # tempo mínimo da tela de início: a animação do logo termina em ~0,8 s
 
 
 def main():
@@ -20,32 +19,32 @@ def main():
     app = QApplication.instance() or QApplication(sys.argv)
     demo = "--demo" in sys.argv
 
-    from ontrack.ui import theme
-    from ontrack.ui.icons import pixmap
-    from ontrack.ui.splash import Splash
+    from ontrack.ui import brand, theme
+    from ontrack.ui.splash import ENTRY_S, Splash
 
     app.setStyle("Fusion")
     app.setFont(theme.app_font())
     app.setStyleSheet(theme.STYLE)
-    app.setWindowIcon(QIcon(pixmap("wheel", theme.ACCENT, 64, 1.6)))
+    app.setWindowIcon(brand.app_icon())
 
-    # A tela de abertura entra antes de importar e montar a janela principal
     splash = Splash()
     splash.show()
-    splash.status("Carregando a interface…", 0.2)
-    t0 = time.monotonic()
     app.processEvents()
+    started = time.monotonic()
+    windows = []  # a janela principal precisa de uma referência viva enquanto o app roda
 
-    from ontrack.ui.window import MainWindow
-    splash.status("Preparando o painel…", 0.5)
-    win = MainWindow(demo=demo)
-    splash.status("Iniciando o modo demonstração…" if demo else "Procurando o volante…", 0.8)
+    def build():
+        # Montar a janela ocupa a interface por alguns décimos de segundo; por isso só depois
+        # da entrada do logo, para a animação não engasgar.
+        splash.set_status("Carregando configurações…")
+        from ontrack.ui.window import MainWindow
+        win = MainWindow(demo=demo)
+        windows.append(win)
+        splash.set_status("Iniciando a placa de demonstração…" if demo else "Procurando a placa…")
+        elapsed = int((time.monotonic() - started) * 1000)
+        QTimer.singleShot(max(0, SPLASH_MIN_MS - elapsed), lambda: splash.finish(win))
 
-    def ready():
-        splash.status("Pronto", 1.0)
-        splash.fade_into(win)
-
-    QTimer.singleShot(max(0, SPLASH_MIN_MS - int((time.monotonic() - t0) * 1000)), ready)
+    QTimer.singleShot(round(ENTRY_S * 1000), build)
     sys.exit(app.exec())
 
 
