@@ -17,7 +17,7 @@ class WheelPhotoTest(unittest.TestCase):
     def test_photo_ships_with_the_package_and_opens(self):
         self.assertTrue(os.path.isfile(formula_wheel.PHOTO_PATH), formula_wheel.PHOTO_PATH)
         self.assertFalse(self.im.isNull())
-        self.assertEqual((self.im.width(), self.im.height()), (512, 350))
+        self.assertEqual((self.im.width(), self.im.height()), (768, 521))
         self.assertTrue(self.im.hasAlphaChannel())
 
     def test_live_parts_sit_inside_the_photo(self):
