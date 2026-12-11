@@ -46,20 +46,16 @@ Janela sem moldura de **900 × 520 px**, cantos arredondados de 10 px, fundo `#0
 
 - **Esquerda** (460 px, margens 64 / 48 / 48 / 56 px): logo com 270 px de largura e, logo abaixo,
   "Configurador para volantes OpenFFBoard". No pé da coluna, nesta ordem:
-  1. crédito da arte, em negrito (13 px);
-  2. "© 2026 OnTrack. Todos os direitos reservados." e "Avisos legais e mais detalhes na tela Sobre." (12 px);
-  3. status do carregamento ("Iniciando aplicativo…") com três quadradinhos piscando (12 px);
-  4. "Versão X.Y.Z" (11 px, `#8C95A8`).
+  1. "© 2026 OnTrack. Todos os direitos reservados." e "Avisos legais e mais detalhes na tela Sobre." (12 px);
+  2. status do carregamento ("Iniciando aplicativo…") com três quadradinhos piscando (12 px);
+  3. "Versão X.Y.Z" (11 px, `#8C95A8`).
 - **Direita**: arte da versão em **440 × 520 px**, encostada no topo, na base e na direita.
   Entregue a arte em **880 × 1040 px** para telas de alta resolução. Se a imagem tiver outra proporção,
   ela é cortada para preencher o espaço (na 0.2.1 o corte tira a sobra de baixo).
 
 ### Arte nova a cada versão
 
-1. Salve a imagem em `splash/artes/<versão>.jpg` (ex.: `0.3.0.jpg`).
-2. Troque o crédito da arte e o número da versão.
-
-Crédito da 0.2.1: "Arte criada com Google Gemini (Nano Banana)." Para arte feita por uma pessoa, use "Arte por <nome>."
+Salve a imagem em `splash/artes/<versão>.jpg` (ex.: `0.3.0.jpg`). A tela não mostra crédito da arte.
 
 ## Animação "Largada"
 
