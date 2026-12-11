@@ -46,29 +46,9 @@ O botão **Atualizar app** consulta o último *release* do GitHub (sem login, en
 compara com a versão instalada, baixa o `OnTrack-Setup.exe` anexado ao release, confere o arquivo e instala
 em modo silencioso. O app fecha antes e abre de novo sozinho quando a instalação termina.
 
-Para publicar uma versão:
-1. Suba o número em `ontrack/__init__.py` (por exemplo `0.3.0`) e leve isso para a `main`.
-2. Crie a tag na `main` e envie: `git tag v0.3.0` e depois `git push origin v0.3.0`.
-
-O CI roda os testes, gera o instalador e publica o release `v0.3.0` com o `OnTrack-Setup.exe` anexado.
-Se a tag não bater com o número de `ontrack/__init__.py`, ele para sem publicar.
-
-Rodando pelo código (`python main.py`), o botão só avisa que há versão nova; atualize com `git pull`.
 
 ## Compatibilidade
 Feito e conferido com o firmware OpenFFBoard **v1.17**, modo FFB Wheel e driver TMC4671.
 Opções que o firmware não conhecer aparecem como "não disponível" em vez de quebrar.
 Configurações de hardware (motor, encoder, PID, calibração) continuam no configurador oficial.
 
-## Rodar do código
-```
-pip install -r requirements.txt
-python main.py          # procura o volante
-python main.py --demo   # placa simulada
-```
-Testes: `python -m unittest discover -s tests -t .`
-
-No VS Code, rode a tarefa **Criar ambiente (.venv) e instalar dependências** (Terminal → Run Task) uma vez;
-depois o F5 abre o app e os testes aparecem na aba Testing.
-
-Para gerar o `.exe` e o instalador no Windows, dê dois cliques em `build.bat` (precisa do Python e, para o instalador, do [Inno Setup 6](https://jrsoftware.org/isinfo.php)).
