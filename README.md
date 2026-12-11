@@ -7,7 +7,7 @@ mas mostra só o que importa no dia a dia.
 ![Painel](docs/painel.png)
 
 ## O que tem
-- **Painel ao vivo**: volante estilo fórmula desenhado em vetor que gira com o real (a tela mostra ângulo e torque, os LEDs de cima acendem com o torque), torque, gráfico dos últimos segundos, corrente, temperatura, tensão e estado do FFB.
+- **Painel ao vivo**: o aro F499 (desenho em SVG) gira com o volante real (a tela mostra ângulo e torque, os LEDs de cima acendem com o torque), torque, gráfico dos últimos segundos, corrente, temperatura, tensão e estado do FFB.
 - **Força e rotação**: força máxima (em % e ampères), rotação com atalhos (360°, 540°, 900°, 1080°), força dos efeitos do jogo, curva de força, limite de velocidade, rigidez do batente, inverter direção.
 - **Efeitos**: mola sem jogo, amortecimento, atrito e inércia do volante, e o ganho de cada efeito do jogo.
 - **Filtros**: filtro da força constante, filtros dos efeitos condicionais (padrão ou personalizado) e filtro de torque do TMC4671.
@@ -24,7 +24,8 @@ Os ajustes valem na hora; para continuarem depois de desligar a placa, use **Gra
 | ![Força](docs/forca.png) | ![Perfis](docs/perfis.png) |
 
 ## Instalar
-Baixe `OnTrack-Setup.exe` em **Actions → Build OnTrack → Artifacts → OnTrack-Setup** e execute.
+Baixe o `OnTrack-Setup.exe` do último release, na página **Releases** do repositório, e execute.
+Depois disso, o botão **Atualizar app** traz as versões novas.
 
 Feche o configurador oficial antes de abrir este: só um programa pode usar a porta da placa por vez.
 
@@ -34,8 +35,11 @@ compara com a versão instalada, baixa o `OnTrack-Setup.exe` anexado ao release,
 em modo silencioso. O app fecha antes e abre de novo sozinho quando a instalação termina.
 
 Para publicar uma versão:
-1. Suba o número em `ontrack/__init__.py` (por exemplo `0.2.0`).
-2. Crie um release com a tag `v0.2.0` e anexe o `OnTrack-Setup.exe` gerado por essa versão.
+1. Suba o número em `ontrack/__init__.py` (por exemplo `0.3.0`) e leve isso para a `main`.
+2. Crie a tag na `main` e envie: `git tag v0.3.0` e depois `git push origin v0.3.0`.
+
+O CI roda os testes, gera o instalador e publica o release `v0.3.0` com o `OnTrack-Setup.exe` anexado.
+Se a tag não bater com o número de `ontrack/__init__.py`, ele para sem publicar.
 
 Rodando pelo código (`python main.py`), o botão só avisa que há versão nova; atualize com `git pull`.
 

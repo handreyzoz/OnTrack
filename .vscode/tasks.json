@@ -5,7 +5,8 @@
       "label": "Criar ambiente (.venv) e instalar dependências",
       "type": "shell",
       "windows": {
-        "command": "python -m venv .venv; .venv\\Scripts\\python -m pip install -r requirements.txt"
+        "command": "python -m venv .venv && .venv\\Scripts\\python -m pip install -r requirements.txt",
+        "options": { "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } }
       },
       "command": "python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt",
       "problemMatcher": []
@@ -13,14 +14,20 @@
     {
       "label": "Rodar OnTrack (demo)",
       "type": "shell",
-      "windows": { "command": ".venv\\Scripts\\python main.py --demo" },
+      "windows": {
+        "command": ".venv\\Scripts\\python main.py --demo",
+        "options": { "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } }
+      },
       "command": ".venv/bin/python main.py --demo",
       "problemMatcher": []
     },
     {
       "label": "Rodar testes",
       "type": "shell",
-      "windows": { "command": ".venv\\Scripts\\python -m unittest discover -s tests -t ." },
+      "windows": {
+        "command": ".venv\\Scripts\\python -m unittest discover -s tests -t .",
+        "options": { "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } }
+      },
       "command": ".venv/bin/python -m unittest discover -s tests -t .",
       "group": { "kind": "test", "isDefault": true },
       "problemMatcher": []
@@ -28,7 +35,11 @@
     {
       "label": "Gerar OnTrack.exe (build.bat)",
       "type": "shell",
-      "command": "cmd /c build.bat",
+      "windows": {
+        "command": "build.bat nopause",
+        "options": { "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } }
+      },
+      "command": "echo O build.bat so roda no Windows",
       "group": { "kind": "build", "isDefault": true },
       "problemMatcher": []
     }
