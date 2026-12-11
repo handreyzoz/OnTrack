@@ -1,0 +1,98 @@
+# Frases da tela de início do OnTrack
+# Uma frase por linha. Linhas vazias e linhas começando com # são ignoradas.
+# A tela sorteia algumas a cada abertura. Mantenha cada frase com até ~50 caracteres.
+# As frases depois da linha "# [fim]" aparecem só no final, quando o app abre.
+
+# --- Rádio da F1 ---
+Multi 21, Seb. Multi 21.
+Bwoah.
+Leave me alone, I know what I'm doing.
+GP2 engine! GP2!
+We are checking…
+Copy, we are checking. Continuamos checando.
+Fernando is faster than you.
+Is that Glock?!
+Box, box. Box, box.
+Stay out, stay out!
+Plan A, Plan B, Plan C… Plan F.
+Bono, my tyres are gone.
+Smooth operator…
+Simply lovely.
+No Michael, no! That was so not right!
+It's called a motor race, Toto.
+Valtteri, it's James.
+To whom it may concern…
+I am stupid. I am stupid.
+Hammer time.
+Let Michael pass for the championship.
+Mode push. Mode push.
+Lights out and away we go!
+Get in there!
+
+# --- Lendas e momentos ---
+Roubando o setup do Max
+Kimi foi pro iate. Já volta.
+Pegando a cadeira de praia do Alonso
+Ativando El Plan
+Esperando a 33 (confia)
+Trocando as plaquinhas de 1º e 2º lugar
+Bebendo champanhe no sapato do Ricciardo
+Pedindo bandeira azul para todo mundo
+Tocando o Tema da Vitória (baixinho)
+Ayrton Senna do Brasil!
+Procurando um espaço que existe
+Calculando a estratégia da Ferrari (boa sorte)
+Procurando o quarto pneu do pit stop
+Fazendo pit stop em 1,8 segundo
+Chovendo só em um lado de Spa
+Chovendo em Interlagos (claro)
+Pedindo para ultrapassar em Mônaco
+Encarando a Eau Rouge de pé embaixo
+Subindo a Subida dos Boxes
+Tirando a volta por track limits
+Safety car na pista. Fila indiana.
+Virtual safety car: todo mundo de chinelo
+DRS habilitado
+Aquecendo os pneus no zigue-zague
+Abrindo o radinho com o engenheiro
+Os pneus estão "dentro da janela"
+Batendo recorde da volta no warm-up
+
+# --- Sim racing ---
+Ajustando o FOV pela 47ª vez
+Culpando o netcode
+Atualizando o iRating (para baixo)
+Esperando a curva 1 de Monza se resolver
+Explicando que não é videogame, é simulador
+Desligando o ABS (coragem)
+Gastando mais no cockpit que num carro de verdade
+Fingindo que o rage quit foi queda de internet
+Decorando o ponto de frenagem
+Dando aquela olhada no setup dos rápidos
+Reiniciando a sessão porque errou a curva 1
+Procurando a linha ideal
+Copiando o volante do vídeo do YouTube
+Lap 1, curva 1, caos garantido
+Pedindo desculpa no chat depois da batida
+
+# --- Volante direct drive e OpenFFBoard ---
+Calibrando o torque para não quebrar o pulso
+Negociando com o TMC4671
+Conversando com a placa (ela é tímida)
+Aquecendo o motor direct drive
+Apertando os parafusos do cockpit
+Afinando o force feedback para sentir cada zebra
+Avisando o vizinho que é só o FFB
+Contando os 900°… ou eram 1080°?
+Lendo o encoder com toda a atenção
+Segurando firme: o volante tem opinião
+Centralizando o volante (de novo)
+Testando se os LEDs acendem no limite
+Filtrando a vibração, mantendo a emoção
+Conferindo se o batente está no lugar
+Amortecendo, mas sem perder a graça
+
+# [fim] Daqui para baixo: frases para quando o app terminar de abrir (sorteia uma).
+Bandeira verde!
+Luzes apagadas. Bora!
+Pista liberada!
