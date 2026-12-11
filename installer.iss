@@ -19,6 +19,9 @@ OutputDir=dist
 OutputBaseFilename=OnTrack-Setup
 SetupIconFile=ontrack.ico
 UninstallDisplayIcon={app}\OnTrack.exe
+; Avisa o Windows no fim da instalação para redesenhar os ícones: sem isso, depois de uma
+; atualização que troca o ícone, a barra de tarefas continua com o antigo (o caminho do exe é o mesmo).
+ChangesAssociations=yes
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
