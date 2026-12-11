@@ -1,15 +1,21 @@
 """Tela de início do OnTrack.
 
 Segue marca/README.md e marca/splash/tela-inicio.html: janela sem moldura de 900 x 520 com cantos
-de 10 px; à esquerda o logo com a animação "Largada", o texto legal, o status e a versão; à direita
-a arte da versão (brand.SPLASH_ART). A "Largada" roda uma vez, só a entrada (a saída para a
-direita do marca/animacao/largada.html fica de fora: a tela fecha antes).
+de 10 px; à esquerda o logo com a animação "Largada", o texto legal, a linha de frases e a versão;
+à direita a arte da versão (brand.SPLASH_ART). A "Largada" roda uma vez, só a entrada (a saída para
+a direita do marca/animacao/largada.html fica de fora: a tela fecha antes).
+
+A linha ao lado dos três quadradinhos não mostra etapas do carregamento: mostra frases de corrida
+sorteadas de brand.PHRASES, trocando a cada PHRASE_MS, e uma frase de fim quando o app abre.
 """
 
 import ctypes
+import random
 import sys
+import time
 
-from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, Qt, QVariantAnimation
+from PySide6.QtCore import (QAbstractAnimation, QEasingCurve, QPointF, QPropertyAnimation, QRectF, QSettings, Qt,
+                            QTimer, QVariantAnimation)
 from PySide6.QtGui import (QColor, QFont, QFontDatabase, QFontMetricsF, QGuiApplication, QImage, QPainter,
                            QPainterPath, QPixmap)
 from PySide6.QtWidgets import QWidget
@@ -51,6 +57,12 @@ ENTRY_S = SQUARES_DONE + 6 * COLUMN_STEP                   # a última coluna te
 DOTS = ((0.0, 0.0, 8.0, RED, 0.00), (11.0, 2.0, 6.0, WHITE, 0.15), (20.0, 3.0, 4.5, WHITE, 0.30))
 DOTS_CYCLE, DOTS_PEAK, DOTS_LOW = 1.2, 0.36, 0.2
 SKEW = -0.2126                         # tan(-12°): a inclinação do itálico
+DOTS_GAP, DOTS_W = 10, 27              # espaço entre a frase e os quadradinhos; largura deles
+
+# frases: troca a cada PHRASE_MS com um fade de PHRASE_FADE_MS; a de fim fica END_MS antes de fechar
+PHRASE_MS, PHRASE_FADE_MS, END_MS = 800, 150, 500
+RECENT_KEY = "splash/ultimas_frases"   # frases da última abertura, para não repetir na próxima
+MIN_LEFT = 8                           # se evitar as da última abertura deixar menos que isso, libera todas
 
 
 def _bezier(x1: float, y1: float, x2: float, y2: float):
@@ -159,6 +171,40 @@ def _cover(path: str, w: int, h: int, focus_y: float, dpr: float) -> QPixmap:
     return out
 
 
+class PhrasePicker:
+    """Sorteia frases sem repetir na mesma abertura e evitando as da abertura anterior (`recent`).
+    Se evitar essas deixar poucas, todas voltam ao sorteio."""
+
+    def __init__(self, phrases: list[str], recent=(), rng: random.Random | None = None):
+        self._all = list(phrases)
+        self._rng = rng or random.Random()
+        recent = set(recent)
+        pool = [f for f in self._all if f not in recent]
+        if len(pool) < max(1, min(MIN_LEFT, len(self._all) // 2)):
+            pool = list(self._all)
+        self._rng.shuffle(pool)
+        self._pool = pool
+        self.shown: list[str] = []
+
+    def next(self) -> str | None:
+        """A próxima frase, ou None se não houver outra diferente da última."""
+        if not self._pool:  # abertura longa demais: todas já saíram; recomeça sem repetir a última
+            self._pool = [f for f in self._all if not self.shown or f != self.shown[-1]]
+            self._rng.shuffle(self._pool)
+            if not self._pool:
+                return None
+        phrase = self._pool.pop()
+        self.shown.append(phrase)
+        return phrase
+
+
+def _recent_phrases() -> list[str]:
+    value = QSettings().value(RECENT_KEY, [])
+    if isinstance(value, str):              # uma frase só volta como texto, não como lista
+        return [value]
+    return [str(v) for v in value or []]
+
+
 class Splash(QWidget):
     def __init__(self, version: str = __version__):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.SplashScreen)
@@ -170,7 +216,6 @@ class Splash(QWidget):
             self.move(screen.availableGeometry().center() - self.rect().center())
 
         self._version = version
-        self._status = "Iniciando aplicativo…"
         self._art = _cover(brand.splash_art(version), ART_W, H, ART_FOCUS_Y, dpr)
         self._logo = brand.logo_parts()
         self._word = brand.render_svg(self._logo.word, LOGO_W, dpr)
@@ -184,15 +229,73 @@ class Splash(QWidget):
         self._started = False
         self._fade: QPropertyAnimation | None = None
 
+        normal, end = brand.load_phrases()
+        recent = _recent_phrases()
+        self._picker = PhrasePicker(normal, recent)
+        self._end_picker = PhrasePicker(end, recent)
+        self._phrase = self._picker.next() or brand.DEFAULT_PHRASE
+        self._old_phrase = ""
+        self._swap = QVariantAnimation(self, startValue=0.0, endValue=1.0, duration=PHRASE_FADE_MS)
+        self._swap.valueChanged.connect(self.update)
+        self._swap.finished.connect(self._maybe_end)
+        self._ticker = QTimer(self, interval=PHRASE_MS)
+        self._ticker.timeout.connect(self._tick)
+        self._shown_at: float | None = None
+        self._win: QWidget | None = None
+        self._min_s = 0.0
+        self._ending = False
+        self._remember()
+
     # ---------- API ----------
 
-    def set_status(self, text: str):
-        """Troca a linha de status e redesenha na hora (o laço de eventos pode estar ocupado)."""
-        self._status = text
-        self.repaint()
+    @property
+    def phrase(self) -> str:
+        """A frase que está na tela (ou entrando)."""
+        return self._phrase
 
-    def finish(self, win: QWidget):
-        """Mostra a janela principal e fecha a tela de início com um fade curto."""
+    def finish(self, win: QWidget, min_ms: int = 0):
+        """Chamado quando a janela principal está pronta. Depois de `min_ms` desde que a tela
+        apareceu, mostra uma frase de fim por END_MS, abre a janela e fecha com um fade curto."""
+        self._win = win
+        self._min_s = min_ms / 1000
+        if self._swap.state() != QAbstractAnimation.State.Running:  # trocando frase: espera o fade acabar
+            self._maybe_end()
+
+    # ---------- frases ----------
+
+    def _elapsed(self) -> float:
+        return float("inf") if self._shown_at is None else time.monotonic() - self._shown_at
+
+    def _maybe_end(self):
+        if self._win is not None and not self._ending and self._elapsed() >= self._min_s - 0.05:
+            self._ending = True
+            self._ticker.stop()
+            phrase = self._end_picker.next()
+            if phrase:
+                self._set_phrase(phrase)
+                QTimer.singleShot(END_MS, self._reveal)
+            else:
+                self._reveal()
+
+    def _tick(self):
+        self._maybe_end()
+        if not self._ending:
+            phrase = self._picker.next()
+            if phrase:
+                self._set_phrase(phrase)
+
+    def _set_phrase(self, phrase: str):
+        self._old_phrase, self._phrase = self._phrase, phrase
+        if not self._still:
+            self._swap.start()
+        self._remember()
+        self.update()
+
+    def _remember(self):
+        QSettings().setValue(RECENT_KEY, self._picker.shown + self._end_picker.shown)
+
+    def _reveal(self):
+        win = self._win
         win.show()
         win.raise_()
         win.activateWindow()
@@ -205,6 +308,9 @@ class Splash(QWidget):
 
     def showEvent(self, e):
         super().showEvent(e)
+        if self._shown_at is None:
+            self._shown_at = time.monotonic()
+            self._ticker.start()
         if not self._started and not self._still:
             self._started = True
             self._entry.start()
@@ -213,6 +319,7 @@ class Splash(QWidget):
     def hideEvent(self, e):
         self._entry.stop()
         self._dots.stop()
+        self._ticker.stop()
         super().hideEvent(e)
 
     def paintEvent(self, e):
@@ -249,10 +356,19 @@ class Splash(QWidget):
         for i, line in enumerate(LEGAL_LINES):
             p.drawText(QRectF(PAD_LEFT, legal_top + i * legal_line, width, legal_line),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, line)
-        p.setPen(QColor(TEXT))
+        # frase: a que sai some na primeira metade do fade e a nova aparece na segunda
+        k = 1.0 if self._swap.state() != QAbstractAnimation.State.Running else float(self._swap.currentValue())
+        if k < 0.5 and self._old_phrase:
+            phrase, alpha = self._old_phrase, 1 - 2 * k
+        else:
+            phrase, alpha = self._phrase, (2 * k - 1) if self._old_phrase else 1.0
+        phrase = fm.elidedText(phrase, Qt.TextElideMode.ElideRight, width - DOTS_GAP - DOTS_W)
+        color = QColor(TEXT)
+        color.setAlphaF(max(0.0, min(1.0, alpha)))
+        p.setPen(color)
         p.drawText(QRectF(PAD_LEFT, status_top, width, status_h),
-                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self._status)
-        self._paint_dots(p, PAD_LEFT + fm.horizontalAdvance(self._status) + 10, status_top + (status_h - 10) / 2)
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, phrase)
+        self._paint_dots(p, PAD_LEFT + fm.horizontalAdvance(phrase) + DOTS_GAP, status_top + (status_h - 10) / 2)
 
         p.setFont(small)
         p.setPen(QColor(MUTED))

@@ -21,6 +21,8 @@ ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 LOGO_SVG = os.path.join(ASSETS, "ontrack-logo-fundo-escuro.svg")
 ICON_SVG = os.path.join(ASSETS, "ontrack-icone.svg")
 ART_DIR = os.path.join(ASSETS, "splash", "artes")
+PHRASES = os.path.join(ASSETS, "frases-carregamento.txt")
+DEFAULT_PHRASE = "Iniciando aplicativo…"
 
 # Arte da tela de início de cada versão (o arquivo fica em ART_DIR).
 # Uma versão sem arte própria usa a da versão anterior mais próxima.
@@ -41,6 +43,29 @@ def splash_art(version: str = __version__) -> str:
         if v <= current:
             chosen = name
     return os.path.join(ART_DIR, chosen)
+
+
+def load_phrases(path: str = PHRASES) -> tuple[list[str], list[str]]:
+    """Frases da tela de início: (normais, de fim). Uma por linha, em UTF-8; linhas vazias e
+    as que começam com # ficam de fora, e as que vêm depois da linha "# [fim]" são as de fim.
+    Sem o arquivo, ou sem nenhuma frase normal nele, fica só DEFAULT_PHRASE."""
+    normal: list[str] = []
+    end: list[str] = []
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            lines = f.read().splitlines()
+    except (OSError, UnicodeDecodeError):
+        lines = []
+    target = normal
+    for raw in lines:
+        line = raw.strip()
+        if line.startswith("#"):
+            if line[1:].lstrip().lower().startswith("[fim]"):
+                target = end
+        elif line:
+            target.append(line)
+    # dict.fromkeys tira repetidas do arquivo mantendo a ordem
+    return list(dict.fromkeys(normal)) or [DEFAULT_PHRASE], list(dict.fromkeys(end))
 
 
 def render_svg(renderer: QSvgRenderer, width: float, dpr: float) -> QPixmap:
