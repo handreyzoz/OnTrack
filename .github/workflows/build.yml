@@ -2,6 +2,8 @@ name: Build OnTrack
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: windows-latest
@@ -15,12 +17,38 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: python -m unittest discover -s tests -t .
-      - run: pyinstaller --noconfirm --windowed --name OnTrack --icon ontrack.ico main.py
+      - name: Conferir a versão da tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $version = python -c "import ontrack; print(ontrack.__version__)"
+          if ("v$version" -ne $env:TAG) { throw "A tag $env:TAG nao bate com a versao $version de ontrack/__init__.py" }
+      - run: pyinstaller --noconfirm --windowed --name OnTrack --icon ontrack.ico --add-data "ontrack\ui\volante.svg;ontrack\ui" main.py
       - name: Instalar Inno Setup
         run: choco install innosetup -y --no-progress
       - name: Gerar instalador
-        run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss'
+        run: |
+          $version = python -c "import ontrack; print(ontrack.__version__)"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" installer.iss
       - uses: actions/upload-artifact@v4
         with:
           name: OnTrack-Setup
           path: dist/OnTrack-Setup.exe
+
+  # Numa tag vX.Y.Z, publica o release com o instalador; é dele que o botão "Atualizar app" baixa.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: OnTrack-Setup
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" OnTrack-Setup.exe --repo "$GITHUB_REPOSITORY" --title "OnTrack $TAG" --generate-notes

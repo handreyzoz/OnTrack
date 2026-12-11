@@ -60,6 +60,87 @@ class BoardDemoTest(unittest.TestCase):
         wait(100)
         self.assertFalse(self.board.dirty)
 
+    def test_profile_wins_over_slider_still_moving(self):
+        self.board.set_value("axis.0.power", 20000)  # ainda esperando o agrupamento, não enviado
+        self.board.set_value("axis.0.esgain", 200)   # fora do perfil: tem que chegar na placa mesmo assim
+        self.board.apply({"axis.0.power": 8000})
+        wait(200)
+        self.assertEqual(self.fake.values["axis.0.power"], 8000)
+        self.assertEqual(self.board.values["axis.0.power"], 8000)
+        self.assertEqual(self.fake.values["axis.0.esgain"], 200)
+
+    def test_save_failure_is_reported(self):
+        handle = self.fake._handle
+        self.fake._handle = lambda cmd: "[sys.0.save?|ERR]\n" if cmd == "sys.0.save?" else handle(cmd)
+        results = []
+        self.board.saved.connect(results.append)
+        self.board.set_value("axis.0.power", 9000)
+        self.board.save_to_flash()
+        wait(150)
+        self.assertEqual(results, [False])
+        self.assertTrue(self.board.dirty)
+
+        self.fake._handle = handle
+        self.board.save_to_flash()
+        wait(150)
+        self.assertEqual(results, [False, True])
+        self.assertFalse(self.board.dirty)
+
+    def test_save_without_reply_times_out(self):
+        handle = self.fake._handle
+        self.fake._handle = lambda cmd: "" if cmd == "sys.0.save?" else handle(cmd)  # a resposta se perde
+        self.board._save_timer.setInterval(150)
+        results = []
+        self.board.saved.connect(results.append)
+        self.board.set_value("axis.0.power", 9000)
+        self.board.save_to_flash()
+        wait(400)
+        self.assertEqual(results, [False])
+        self.assertTrue(self.board.dirty)
+
+    def test_late_reply_does_not_confirm_next_save(self):
+        handle = self.fake._handle
+        self.fake._handle = lambda cmd: "" if cmd == "sys.0.save?" else handle(cmd)  # a placa demora
+        self.board._save_timer.setInterval(100)
+        results = []
+        self.board.saved.connect(results.append)
+        self.board.set_value("axis.0.power", 9000)
+        self.board.save_to_flash()
+        wait(250)
+        self.assertEqual(results, [False])  # 1ª gravação venceu
+
+        self.board.set_value("axis.0.power", 9500)
+        self.board.save_to_flash()                        # 2ª gravação, ainda sem resposta
+        self.fake.data.emit("[sys.0.save?|OK]\n")         # chega a resposta atrasada da 1ª
+        wait(50)
+        self.assertEqual(results, [False])                # não pode confirmar a 2ª
+        self.assertTrue(self.board.dirty)
+        wait(200)
+        self.assertEqual(results, [False, False])         # a 2ª vence sozinha
+        self.assertNotIn("sys.0.save", self.board.missing)
+
+    def test_disconnect_during_save_reports_failure(self):
+        handle = self.fake._handle
+        self.fake._handle = lambda cmd: "" if cmd == "sys.0.save?" else handle(cmd)
+        results = []
+        self.board.saved.connect(results.append)
+        self.board.set_value("axis.0.power", 9000)
+        self.board.save_to_flash()
+        wait(50)
+        self.board.disconnect()  # o cabo saiu no meio da gravação
+        self.assertEqual(results, [False])
+
+    def test_change_during_save_stays_unsaved(self):
+        results = []
+        self.board.saved.connect(results.append)
+        self.board.set_value("axis.0.power", 9000)
+        self.board.save_to_flash()
+        self.board.set_value("axis.0.power", 9500)  # o slider continuou depois do Ctrl+S
+        wait(200)
+        self.assertEqual(results, [True])
+        self.assertTrue(self.board.dirty)
+        self.assertEqual(self.fake.values["axis.0.power"], 9500)
+
     def test_telemetry_and_estop(self):
         got = []
         self.board.telemetry.connect(got.append)

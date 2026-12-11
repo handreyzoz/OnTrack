@@ -1,19 +1,100 @@
-"""Volante estilo fórmula desenhado em vetor, com tela e LEDs ao vivo.
+"""Volante estilo fórmula do painel, com tela e LEDs ao vivo.
 
-Coordenadas em "unidades" (y para baixo), com o centro do volante na origem: ~210 de largura,
-~135 de altura. Tudo cabe num círculo de raio EXTENT, em qualquer rotação.
+O desenho vem de volante.svg (draw_svg). Se o arquivo faltar, cai no volante desenhado
+em código (draw), em "unidades" (y para baixo) com o centro na origem: ~210 de largura,
+~135 de altura, tudo dentro de um círculo de raio EXTENT em qualquer rotação.
 """
 
 import math
+import os
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath,
                            QPainterPathStroker, QPen, QPixmap, QRadialGradient, QTransform)
+from PySide6.QtSvg import QSvgRenderer
 
 from . import theme
 from .theme import qc
 
 EXTENT = 108
+
+# Volante em SVG (coordenadas do próprio SVG, 970 x 700)
+SVG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "volante.svg")
+SVG_CENTER = QPointF(485, 356)          # meio do desenho: o volante gira em torno daqui
+SVG_EXTENT = 430                        # raio que cobre o desenho em qualquer rotação
+SVG_SCREEN = QRectF(331, 128, 308, 170)  # vidro da tela
+SVG_TOP_LEDS = [QPointF(375 + 20 * i, 95) for i in range(12)]
+SVG_TOP_COLORS = [theme.GREEN] * 4 + [theme.YELLOW] * 4 + [theme.RED] * 3 + ["#5B86FF"]
+SVG_SIDE_LEDS = [QPointF(x, 104 + 20 * i) for x in (298, 672) for i in range(4)]
+SCREEN_UNITS_H = 49                     # altura da tela em que _screen foi desenhada
+
+_svg: QSvgRenderer | None = None
+_svg_failed = False
+_svg_cache: tuple | None = None         # ((escala, dpr), pixmap)
+
+
+def svg_renderer() -> QSvgRenderer | None:
+    """O SVG do volante, ou None se ele não existir ou não abrir."""
+    global _svg, _svg_failed
+    if _svg is None and not _svg_failed:
+        r = QSvgRenderer(SVG_PATH)
+        if r.isValid():
+            _svg = r
+        else:
+            _svg_failed = True
+    return _svg
+
+
+def _svg_pixmap(scale: float, dpr: float) -> QPixmap:
+    """O desenho do SVG já renderizado nesta escala. Renderizar o SVG custa ~15 ms;
+    girar uma imagem pronta, quase nada, e o painel redesenha 25 vezes por segundo."""
+    global _svg_cache
+    key = (round(scale, 4), dpr)
+    if _svg_cache is None or _svg_cache[0] != key:
+        r = svg_renderer()
+        vb = r.viewBoxF()
+        pm = QPixmap(math.ceil(vb.width() * scale * dpr), math.ceil(vb.height() * scale * dpr))
+        pm.setDevicePixelRatio(dpr)
+        pm.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.scale(scale, scale)
+        r.render(p, vb)
+        p.end()
+        _svg_cache = (key, pm)
+    return _svg_cache[1]
+
+
+def draw_svg(p: QPainter, scale: float, dpr: float, angle: float, torque: float, rng: int,
+             active: bool = True, tele: dict | None = None):
+    """Desenha o volante do SVG centrado na origem do painter (já girado), em `scale` px por unidade."""
+    tele = tele or {}
+    p.save()
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    p.drawPixmap(QPointF(-SVG_CENTER.x() * scale, -SVG_CENTER.y() * scale), _svg_pixmap(scale, dpr))
+    p.scale(scale, scale)
+    p.translate(-SVG_CENTER.x(), -SVG_CENTER.y())
+
+    # LEDs de cima acendem com o torque; os das laterais, com a parada de emergência
+    lit = round(min(1.0, abs(torque)) * len(SVG_TOP_LEDS)) if active else 0
+    for i, (c, color) in enumerate(zip(SVG_TOP_LEDS, SVG_TOP_COLORS)):
+        if i < lit:
+            _glow_dot(p, c, 4.6, color)
+    stopped = tele.get("estop") == 1
+    if stopped:
+        for c in SVG_SIDE_LEDS:
+            _glow_dot(p, c, 4.6, theme.RED)
+
+    # tela: o mesmo conteúdo do volante desenhado em código, ajustado à altura do vidro
+    s = SVG_SCREEN.height() / SCREEN_UNITS_H
+    p.translate(SVG_SCREEN.topLeft())
+    p.scale(s, s)
+    scr = QRectF(0, 0, SVG_SCREEN.width() / s, SCREEN_UNITS_H)
+    if active:
+        _screen(p, scr, angle, torque, rng, tele)
+    else:
+        _text(p, scr, "IGNITION OFF" if stopped else "SEM SINAL", 8.5, theme.TEXT if stopped else theme.FAINT)
+    p.restore()
 
 LEFT_BUTTONS = ["#FF5A62", "#FFC46B", "#7FDCFF", "#FF4D5E", "#E08CFF"]
 RIGHT_BUTTONS = ["#5B86FF", "#5B86FF", "#EEF0FF", "#FFC46B", "#FF4D5E"]

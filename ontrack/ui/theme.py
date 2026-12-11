@@ -88,6 +88,9 @@ QPushButton#primary:hover {{ background: {ACCENT_HI}; border-color: {ACCENT_HI};
 QPushButton#primary:disabled {{ background: {ACCENT_DIM}; border-color: {ACCENT_DIM}; color: {FAINT}; }}
 QPushButton#ghost {{ background: transparent; border: 1px solid transparent; color: {MUTED}; }}
 QPushButton#ghost:hover {{ background: {INPUT}; color: {TEXT}; }}
+QPushButton#update {{ background: transparent; border: 1px solid transparent; color: {MUTED}; padding: 3px 8px; font-size: 11px; }}
+QPushButton#update:hover {{ background: {INPUT}; color: {TEXT}; }}
+QPushButton#update:disabled {{ background: transparent; border-color: transparent; color: {FAINT}; }}
 QPushButton#estop {{ background: transparent; border: 1.5px solid {RED}; color: {RED}; }}
 QPushButton#estop:hover {{ background: {RED_DIM}; }}
 QPushButton#estop:checked {{ background: {RED}; color: white; }}
