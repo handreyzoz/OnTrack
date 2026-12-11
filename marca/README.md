@@ -59,7 +59,7 @@ Janela sem moldura de **900 × 520 px**, cantos arredondados de 10 px, fundo `#0
 1. Salve a imagem em `splash/artes/<versão>.jpg` (ex.: `0.3.0.jpg`).
 2. Troque o crédito da arte e o número da versão.
 
-A 0.2.1 ainda está com "Arte por [NOME DO ARTISTA]." no crédito.
+Crédito da 0.2.1: "Arte criada com Google Gemini (Nano Banana)." Para arte feita por uma pessoa, use "Arte por <nome>."
 
 ## Animação "Largada"
 
