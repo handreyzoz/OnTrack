@@ -275,7 +275,7 @@ class ProfilesPage(Page):
         actions.setSpacing(8)
         self.new_btn = QPushButton("  Salvar ajustes atuais como perfil")
         self.new_btn.setObjectName("primary")
-        self.new_btn.setIcon(icons.icon("plus", "#1A0E07", 16))
+        self.new_btn.setIcon(icons.icon("plus", "#FFFFFF", 16))
         self.new_btn.clicked.connect(self._new)
         actions.addWidget(self.new_btn)
         actions.addStretch()

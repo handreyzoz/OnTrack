@@ -13,7 +13,7 @@ from ..board import CONNECTED, CONNECTING, DISCONNECTED, Board, list_ports
 from ..demo import DemoTransport
 from ..profiles import ProfileStore
 from ..updater import Release, Updater
-from . import icons, theme
+from . import brand, icons, theme
 from .pages import ConnectPage, DashboardPage, ProfilesPage, SettingsPage, scroll
 from .widgets import Toast, label
 
@@ -129,18 +129,12 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(14, 22, 14, 16)
         lay.setSpacing(4)
 
-        brand = QHBoxLayout()
-        brand.setContentsMargins(8, 0, 0, 0)
-        logo = QLabel()
-        logo.setPixmap(icons.pixmap("wheel", theme.ACCENT, 28, 2.0))
-        brand.addWidget(logo)
         names = QVBoxLayout()
-        names.setSpacing(0)
-        names.addWidget(label("OnTrack", "brand"))
+        names.setContentsMargins(8, 0, 0, 0)
+        names.setSpacing(6)
+        names.addWidget(brand.SvgLogo(brand.LOGO_SVG, 180))
         names.addWidget(label("para OpenFFBoard", "brandSub"))
-        brand.addLayout(names)
-        brand.addStretch()
-        lay.addLayout(brand)
+        lay.addLayout(names)
         lay.addSpacing(26)
 
         self.nav = QButtonGroup(self)
@@ -324,7 +318,7 @@ class MainWindow(QMainWindow):
 
     def _on_dirty(self, dirty: bool):
         self.save_btn.setObjectName("primary" if dirty else "")
-        self.save_btn.setIcon(icons.icon("save", "#1A0E07" if dirty else theme.TEXT, 16))
+        self.save_btn.setIcon(icons.icon("save", "#FFFFFF" if dirty else theme.TEXT, 16))
         self.save_btn.setText("  Gravar na placa •" if dirty else "  Gravar na placa")
         self.save_btn.style().unpolish(self.save_btn)
         self.save_btn.style().polish(self.save_btn)

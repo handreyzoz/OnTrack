@@ -18,14 +18,15 @@ from .theme import qc
 
 EXTENT = 108
 
-# Volante em foto (pixels da própria imagem, 512 x 350, fundo transparente)
+# Volante em foto (pixels da própria imagem, 768 x 521, fundo transparente)
 PHOTO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "volante.png")
-PHOTO_CENTER = QPointF(255.5, 174.5)            # meio da imagem: o volante gira em torno daqui
-PHOTO_EXTENT = 270                              # raio que cobre a imagem em qualquer rotação
-PHOTO_SCREEN = QRectF(154.5, 26.5, 202, 115.5)  # tela
-PHOTO_TOP_LEDS = [QPointF(187.3 + 12.36 * i, 13.9) for i in range(12)]
-PHOTO_SIDE_LEDS = [QPointF(x, 19.2 + 12.3 * i) for x in (140.5, 370.1) for i in range(4)]
-PHOTO_LED_R = 3.6
+PHOTO_CENTER = QPointF(384, 261)                    # meio do contorno: o volante gira em torno daqui
+PHOTO_EXTENT = 395                                  # raio que cobre a imagem em qualquer rotação
+PHOTO_SCREEN = QRectF(236.5, 36.5, 292.5, 175.5)    # tela
+PHOTO_SCREEN_RADIUS = 2
+PHOTO_TOP_LEDS = [QPointF(289.5 + 17.0 * i, 20.0) for i in range(12)]
+PHOTO_SIDE_LEDS = [QPointF(x, 29.0 + 15.625 * i) for x in (214.5, 552.0) for i in range(5)]
+PHOTO_LED_R = 6.2
 TOP_LED_COLORS = [theme.GREEN] * 4 + [theme.YELLOW] * 4 + [theme.RED] * 3 + ["#5B86FF"]
 SCREEN_UNITS_H = 49                             # altura da tela em que _screen foi desenhada
 
@@ -83,7 +84,7 @@ def draw_photo(p: QPainter, scale: float, dpr: float, angle: float, torque: floa
     # tela: cobre a da foto com o mesmo conteúdo do volante desenhado em código
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(qc("#05070A"))
-    p.drawRoundedRect(PHOTO_SCREEN.adjusted(-0.5, -0.5, 0.5, 0.5), 2, 2)
+    p.drawRoundedRect(PHOTO_SCREEN.adjusted(-0.5, -0.5, 0.5, 0.5), PHOTO_SCREEN_RADIUS, PHOTO_SCREEN_RADIUS)
     s = PHOTO_SCREEN.height() / SCREEN_UNITS_H
     p.translate(PHOTO_SCREEN.topLeft())
     p.scale(s, s)
