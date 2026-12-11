@@ -138,9 +138,11 @@ class SettingCard(QFrame):
         self.reset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.reset_btn.setToolTip("Voltar ao padrão do firmware")
         self.reset_btn.clicked.connect(self._reset)
-        self.reset_btn.setVisible(param.default is not None)
         top.addWidget(self.reset_btn)
         lay.addLayout(top)
+        # Só depois de o botão estar dentro do cartão: mostrar um widget sem pai cria uma
+        # janela própria, que pisca na tela enquanto o app abre.
+        self.reset_btn.setVisible(param.default is not None)
 
         if param.help and not compact:
             self.help = label(param.help, "cardHelp", wrap=True)
