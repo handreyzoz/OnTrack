@@ -1,0 +1,40 @@
+{
+  "CarChoices": [],
+  "UseStrictJSIsolation": false,
+  "EmbeddedJavascript": null,
+  "GlobalBrightness": 100.0,
+  "GlobalBrightnessPreset": {
+    "CurrentMode": 0,
+    "Brightness": 100.0,
+    "BrightnessSettings": {}
+  },
+  "LedContainers": [
+    {
+      "BlinkDelay": 60,
+      "Segments": [
+        "1;70;#00FF00;1;#0000FF",
+        "1;73;#00FF00;1;#0000FF",
+        "1;76;#00FF00;1;#0000FF",
+        "1;79;#00FF00;1;#0000FF",
+        "1;82;#FFA000;1;#0000FF",
+        "1;85;#FFA000;1;#0000FF",
+        "1;88;#FFA000;1;#0000FF",
+        "1;91;#FF0000;1;#0000FF",
+        "1;94;#FF0000;1;#0000FF",
+        "1;97;#FF0000;1;#0000FF"
+      ],
+      "SegmentsCount": 10,
+      "BlinkEnabled": true,
+      "RpmMode": 1,
+      "RelativeToRedline": true,
+      "BlinkOnLastGear": true,
+      "ContainerType": "RPMSegments",
+      "IsEnabled": true
+    }
+  ],
+  "UseProfileBrightness": false,
+  "Name": "OnTrack Aro - RPM",
+  "ProfileId": "6b1f0a52-3c7e-4d0b-9a64-0f55a5200002",
+  "GameCode": null,
+  "CarChoice": null
+}

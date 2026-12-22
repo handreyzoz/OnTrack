@@ -1,0 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Newtonsoft.Json.Linq;
+
+namespace OnTrackAro
+{
+    /// <summary>Um botão do aro na tela.</summary>
+    public sealed class ButtonLamp : INotifyPropertyChanged
+    {
+        private bool on;
+        public event PropertyChangedEventHandler PropertyChanged;
+        public int Number { get; set; }
+        public string Name { get; set; }
+
+        public bool On
+        {
+            get => on;
+            set
+            {
+                if (on == value) return;
+                on = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(On)));
+            }
+        }
+    }
+
+    /// <summary>
+    /// O que a tela mostra. Os ajustes moram no aro: mudar um aqui manda para ele, e a resposta dele atualiza a tela.
+    /// Tudo aqui roda na thread da tela.
+    /// </summary>
+    public sealed class RimModel : INotifyPropertyChanged
+    {
+        private const string WantedFirmware = "2.3.0"; // a primeira com as animações de espera
+        private static readonly TimeSpan EditHold = TimeSpan.FromMilliseconds(600);
+
+        private readonly Dispatcher dispatcher;
+        private readonly Dictionary<string, int> values = new Dictionary<string, int>();
+        private readonly Dictionary<string, DateTime> edited = new Dictionary<string, DateTime>();
+        private RimLink link;
+        private bool connected;
+        private string name = "OnTrack Aro", firmware = "";
+
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        public RimModel(Dispatcher dispatcher)
+        {
+            this.dispatcher = dispatcher;
+        }
+
+        public ObservableCollection<ButtonLamp> Buttons { get; } = new ObservableCollection<ButtonLamp>();
+
+        /// <summary>Conectado e com os ajustes já lidos.</summary>
+        public bool Ready => connected && values.Count > 0;
+
+        public string Status =>
+            !connected ? "Aro desconectado. Confira o cabo USB." :
+            !Ready ? "Conectando..." : $"{name} conectado, firmware {firmware}";
+
+        public bool HasIdle => Ready && values.ContainsKey("idler");
+        public bool Outdated => Ready && !HasIdle;
+        public string OutdatedText => $"Para escolher a animação de espera, grave no aro o firmware {WantedFirmware} ou mais novo.";
+
+        public int Bright { get => Get("bright"); set => Set("bright", value); }
+        public bool LedRev { get => Get("ledrev") != 0; set => Set("ledrev", value ? 1 : 0); }
+        public int EncMs { get => Get("encms"); set => Set("encms", value); }
+        public int Debounce { get => Get("debounce"); set => Set("debounce", value); }
+        public int Idle { get => Get("idle"); set => Set("idle", value); }
+        public bool IdleUsesColor => HasIdle && Idle >= 2;
+
+        public Color IdleColor
+        {
+            get => Color.FromRgb((byte)Get("idler"), (byte)Get("idleg"), (byte)Get("idleb"));
+            set
+            {
+                Set("idler", value.R);
+                Set("idleg", value.G);
+                Set("idleb", value.B);
+            }
+        }
+
+        public void Start()
+        {
+            if (link != null) return;
+            link = new RimLink();
+            link.ConnectionChanged += value => dispatcher.BeginInvoke((Action)(() => OnConnection(value)));
+            link.Message += message => dispatcher.BeginInvoke((Action)(() => OnMessage(message)));
+            link.Start();
+        }
+
+        public void Stop()
+        {
+            link?.Dispose();
+            link = null;
+            OnConnection(false);
+        }
+
+        public void SetGame(bool running) => link?.SetGame(running);
+
+        public void TestLeds() => link?.TestLeds();
+
+        public void OnConnection(bool value)
+        {
+            connected = value;
+            values.Clear();
+            edited.Clear();
+            foreach (var lamp in Buttons) lamp.On = false;
+            RaiseAll();
+        }
+
+        public void OnMessage(JObject message)
+        {
+            if (message["info"] is JObject info)
+            {
+                name = (string)info["name"] ?? name;
+                firmware = (string)info["fw"] ?? "";
+                BuildButtons((int?)info["buttons"] ?? 0, (int?)info["encoders"] ?? 0);
+                RaiseAll();
+            }
+            if (message["config"] is JObject config)
+            {
+                foreach (var item in config)
+                {
+                    // Enquanto o controle está sendo arrastado, vale o que está na tela
+                    bool held = edited.TryGetValue(item.Key, out var at) && DateTime.UtcNow - at < EditHold;
+                    if (!held && item.Value.Type == JTokenType.Integer) values[item.Key] = (int)item.Value;
+                }
+                RaiseAll();
+            }
+            if (message["state"] is JObject state && state["btn"] != null)
+            {
+                uint pressed = (uint)state["btn"];
+                foreach (var lamp in Buttons) lamp.On = (pressed >> (lamp.Number - 1) & 1) != 0;
+            }
+        }
+
+        private int Get(string key) => values.TryGetValue(key, out int value) ? value : 0;
+
+        private void Set(string key, int value, [CallerMemberName] string property = null)
+        {
+            if (value < 0 || !values.TryGetValue(key, out int old) || old == value) return;
+            values[key] = value;
+            edited[key] = DateTime.UtcNow;
+            link?.Set(key, value);
+            Raise(property);
+            if (key == "idle") Raise(nameof(IdleUsesColor));
+        }
+
+        // Numeração do PROTOCOLO.md: borboletas, botões, cliques dos encoders e o giro deles
+        private void BuildButtons(int total, int encoders)
+        {
+            if (Buttons.Count == total) return;
+            Buttons.Clear();
+            int turns = total - 2 * encoders, clicks = turns - encoders;
+            for (int i = 0; i < total; i++)
+            {
+                string label =
+                    i == 0 ? "Marcha +" :
+                    i == 1 ? "Marcha −" :
+                    i < clicks ? "Botão" :
+                    i < turns ? $"Enc. {i - clicks + 1} clique" :
+                    $"Enc. {(i - turns) / 2 + 1} {((i - turns) % 2 == 0 ? "↻" : "↺")}";
+                Buttons.Add(new ButtonLamp { Number = i + 1, Name = label });
+            }
+        }
+
+        private void Raise(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+
+        private void RaiseAll() => Raise(string.Empty);
+    }
+}

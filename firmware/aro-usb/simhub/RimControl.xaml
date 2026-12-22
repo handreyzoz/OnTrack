@@ -1,0 +1,146 @@
+<UserControl x:Class="OnTrackAro.RimControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:styles="clr-namespace:SimHub.Plugins.Styles;assembly=SimHub.Plugins"
+             xmlns:ui="clr-namespace:SimHub.Plugins.UI;assembly=SimHub.Plugins"
+             xmlns:xctk="clr-namespace:Xceed.Wpf.Toolkit;assembly=Xceed.Wpf.Toolkit">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,2,0,8" />
+        </Style>
+        <Style x:Key="Swatch" TargetType="Button">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="4" BorderThickness="1" BorderBrush="#60FFFFFF" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <EventSetter Event="Click" Handler="Swatch_Click" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <styles:SHSection Title="ARO">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="12" Height="12" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="#E05050" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Ready}" Value="True">
+                                        <Setter Property="Fill" Value="#40C060" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="{Binding Status, Mode=OneWay}" VerticalAlignment="Center" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Buttons}" Margin="0,14,0,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel MaxWidth="720" HorizontalAlignment="Left" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Width="90" Margin="0,0,0,10">
+                                <Grid Width="38" Height="38">
+                                    <Ellipse Fill="#30FFFFFF" />
+                                    <!-- Apaga devagar, para dar para ver um toque curto de encoder -->
+                                    <Ellipse Fill="#FF8C1A" Opacity="0">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding On}" Value="True">
+                                                        <DataTrigger.EnterActions>
+                                                            <BeginStoryboard>
+                                                                <Storyboard>
+                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </DataTrigger.EnterActions>
+                                                        <DataTrigger.ExitActions>
+                                                            <BeginStoryboard>
+                                                                <Storyboard>
+                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.35" />
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </DataTrigger.ExitActions>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                    <TextBlock Text="{Binding Number}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Grid>
+                                <TextBlock Text="{Binding Name}" FontSize="11" Opacity="0.8" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </styles:SHSection>
+
+        <styles:SHSection Title="LEDS" Visibility="{Binding Ready, Converter={StaticResource Visible}}">
+            <StackPanel>
+                <ui:TitledSlider Title="Brilho máximo (%)" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                 ShowResetButton="True" ResetValue="30" Value="{Binding Bright, Mode=TwoWay}" />
+                <TextBlock Style="{StaticResource Hint}" Text="O brilho que você escolhe nos efeitos do SimHub vale em cima deste." />
+                <styles:SHToggleCheckbox IsChecked="{Binding LedRev, Mode=TwoWay}">Inverter a ordem dos LEDs</styles:SHToggleCheckbox>
+                <styles:SHButtonPrimary HorizontalAlignment="Left" Margin="0,12,0,0" Click="TestLeds_Click">Testar LEDs</styles:SHButtonPrimary>
+                <TextBlock Style="{StaticResource Hint}" Text="Enche de branco da esquerda para a direita e pisca vermelho 1 vez, verde 2 e azul 3." />
+            </StackPanel>
+        </styles:SHSection>
+
+        <styles:SHSection Title="LEDS EM ESPERA (SEM JOGO)" Visibility="{Binding Ready, Converter={StaticResource Visible}}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Hint}" Text="{Binding OutdatedText, Mode=OneWay}"
+                           Visibility="{Binding Outdated, Converter={StaticResource Visible}}" />
+                <StackPanel Visibility="{Binding HasIdle, Converter={StaticResource Visible}}">
+                    <ComboBox Width="220" HorizontalAlignment="Left" SelectedIndex="{Binding Idle, Mode=TwoWay}">
+                        <!-- Na ordem dos valores de "idle" no PROTOCOLO.md -->
+                        <ComboBoxItem>Apagado</ComboBoxItem>
+                        <ComboBoxItem>Arco-íris</ComboBoxItem>
+                        <ComboBoxItem>Cometa</ComboBoxItem>
+                        <ComboBoxItem>Cor fixa</ComboBoxItem>
+                    </ComboBox>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0"
+                                Visibility="{Binding IdleUsesColor, Converter={StaticResource Visible}}">
+                        <Button Style="{StaticResource Swatch}" Background="#FF0000" />
+                        <Button Style="{StaticResource Swatch}" Background="#FF5000" />
+                        <Button Style="{StaticResource Swatch}" Background="#FFB400" />
+                        <Button Style="{StaticResource Swatch}" Background="#00FF00" />
+                        <Button Style="{StaticResource Swatch}" Background="#00C8FF" />
+                        <Button Style="{StaticResource Swatch}" Background="#0050FF" />
+                        <Button Style="{StaticResource Swatch}" Background="#8C00FF" />
+                        <Button Style="{StaticResource Swatch}" Background="#FF0078" />
+                        <Button Style="{StaticResource Swatch}" Background="#FFFFFF" />
+                        <xctk:ColorPicker Width="110" Height="30" UsingAlphaChannel="False" DisplayColorAndName="False"
+                                          SelectedColor="{Binding IdleColor, Mode=TwoWay}" />
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </styles:SHSection>
+
+        <styles:SHSection Title="ENCODERS E BOTÕES" Visibility="{Binding Ready, Converter={StaticResource Visible}}">
+            <StackPanel>
+                <ui:TitledSlider Title="Duração do toque do encoder (ms)" Minimum="10" Maximum="200" TickFrequency="1" IsSnapToTickEnabled="True"
+                                 ShowResetButton="True" ResetValue="50" Value="{Binding EncMs, Mode=TwoWay}" />
+                <TextBlock Style="{StaticResource Hint}" Text="Se o jogo perde cliques do encoder, aumente." />
+                <ui:TitledSlider Title="Filtro de trepidação dos botões (ms)" Minimum="1" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
+                                 ShowResetButton="True" ResetValue="5" Value="{Binding Debounce, Mode=TwoWay}" />
+                <TextBlock Style="{StaticResource Hint}" Text="Se um aperto conta duas vezes, aumente." />
+            </StackPanel>
+        </styles:SHSection>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Aba do aro no SimHub. Compilar: dotnet build -c Release. Instalar: instalar.bat -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <Version>1.0.0</Version>
+    <DebugType>none</DebugType>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- O SimHub cria esta variável quando abre pela primeira vez -->
+    <SimHubDir>$(SIMHUB_INSTALL_PATH)</SimHubDir>
+    <SimHubDir Condition="'$(SimHubDir)' == ''">C:\Program Files (x86)\SimHub\</SimHubDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Já vêm com o SimHub: só para compilar, não são copiadas -->
+    <Reference Include="SimHub.Plugins;GameReaderCommon;Newtonsoft.Json;HidSharp;MahApps.Metro;Xceed.Wpf.Toolkit">
+      <HintPath>$(SimHubDir)%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
