@@ -156,7 +156,8 @@ Os LEDs acendem de 70% a 97% do giro de troca (4 verdes, 3 amarelos e 3 vermelho
 
 ### Aba Aro
 - O que você muda vale na hora e fica gravado no aro, não no SimHub.
-- **Brilho máximo:** o brilho do SimHub vale em cima deste, que começa em 30%.
+- **Brilho máximo:** vale para tudo e começa em 30%. O brilho escolhido no SimHub vale em cima deste.
+- **Brilho da espera:** mexer no brilho do aro no SimHub, geral ou dos LEDs, muda este também. Para a espera ficar diferente da barra de RPM, ajuste este depois.
 - **Espera:** aparece quando não há jogo rodando e nenhum efeito do SimHub está aceso.
 
 ### Cadastro à mão

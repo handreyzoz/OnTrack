@@ -8,6 +8,7 @@ using Newtonsoft.Json.Linq;
 using SimHub.Plugins;
 using SimHub.Plugins.Devices;
 using SimHub.Plugins.Devices.DeviceExtensions;
+using SimHub.Plugins.OutputPlugins.GraphicalDash.LedModules;
 
 namespace OnTrackAro
 {
@@ -29,6 +30,7 @@ namespace OnTrackAro
     public class RimExtension : DeviceExtension
     {
         private readonly RimModel model = new RimModel(Application.Current.Dispatcher);
+        private int seenBright = -1;
 
         public override string ExtentionTabTitle => "Aro";
 
@@ -36,14 +38,32 @@ namespace OnTrackAro
 
         public override void End(PluginManager pluginManager) => model.Stop();
 
-        public override void DataUpdate(PluginManager pluginManager, ref GameData data) => model.SetGame(data.GameRunning);
+        public override void DataUpdate(PluginManager pluginManager, ref GameData data)
+        {
+            model.SetGame(data.GameRunning);
+            int bright = SimHubBright(LinkedDevice);
+            if (bright < 0 || bright == seenBright) return;
+            seenBright = bright;
+            Application.Current?.Dispatcher.BeginInvoke((Action)(() => model.SetSimHubBright(bright)));
+        }
+
+        /// <summary>
+        /// O brilho que o SimHub aplica nos LEDs, em %, ou -1 se não houver. Junta os dois controles da página do dispositivo: o
+        /// geral e o dos LEDs.
+        /// </summary>
+        public static int SimHubBright(DeviceInstance device)
+        {
+            var leds = device?.GetInstances().OfType<LedModuleDevice>().FirstOrDefault()?.ledModuleSettings;
+            return leds == null ? -1 : Math.Max(0, Math.Min(100, (int)Math.Round(leds.GetEffectiveLedsBrightness() * 100)));
+        }
 
         public override Control CreateSettingControl() => new RimControl { DataContext = model };
 
-        // Os ajustes ficam gravados no aro, então não há nada para guardar no perfil do SimHub
+        // Os ajustes ficam gravados no aro. Aqui só fica o brilho do SimHub que a espera já acompanhou
         public override void LoadDefaultSettings() { }
-        public override JToken GetSettings() => new JObject();
-        public override void SetSettings(JToken settings, bool isDefault) { }
+        public override JToken GetSettings() => new JObject { ["simHubBright"] = model.FollowedBright };
+        public override void SetSettings(JToken settings, bool isDefault) =>
+            model.FollowedBright = (int?)(settings as JObject)?["simHubBright"];
 
         public override IEnumerable<DynamicButtonAction> GetDynamicButtonActions() => Enumerable.Empty<DynamicButtonAction>();
     }

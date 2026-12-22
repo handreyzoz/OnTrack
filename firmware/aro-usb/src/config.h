@@ -6,7 +6,7 @@
 
 #include <Arduino.h>
 
-#define FW_VERSION "2.3.0"
+#define FW_VERSION "2.4.0"
 #define DEVICE_NAME "OnTrack Aro"  // nome no Windows
 #define RIM_MODEL "formula"        // diz ao app qual foto do aro usar
 

@@ -163,6 +163,7 @@ static uint32_t brightness() {
   uint32_t sum = 0;
   for (auto& led : shown) sum += led[0] + led[1] + led[2];
   uint32_t scale = sBright * 256 / 100;
+  if (idling && !testing) scale = sBright * sIdleBright * 256 / 10000;
   const uint32_t ma = sum * LED_CHANNEL_MA / 255 * scale / 256;
   const uint32_t budget = LED_MAX_MA - LED_COUNT * LED_IDLE_MA;
   if (ma > budget) scale = scale * budget / ma;

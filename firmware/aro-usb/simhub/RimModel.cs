@@ -36,7 +36,7 @@ namespace OnTrackAro
     /// </summary>
     public sealed class RimModel : INotifyPropertyChanged
     {
-        private const string WantedFirmware = "2.3.0"; // a primeira com as animações de espera
+        private const string WantedFirmware = "2.4.0"; // a primeira com todos os ajustes daqui
         private static readonly TimeSpan EditHold = TimeSpan.FromMilliseconds(600);
 
         private readonly Dispatcher dispatcher;
@@ -44,6 +44,7 @@ namespace OnTrackAro
         private readonly Dictionary<string, DateTime> edited = new Dictionary<string, DateTime>();
         private RimLink link;
         private bool connected;
+        private int? simHubBright;
         private string name = "OnTrack Aro", firmware = "";
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -63,14 +64,16 @@ namespace OnTrackAro
             !Ready ? "Conectando..." : $"{name} conectado, firmware {firmware}";
 
         public bool HasIdle => Ready && values.ContainsKey("idler");
-        public bool Outdated => Ready && !HasIdle;
-        public string OutdatedText => $"Para escolher a animação de espera, grave no aro o firmware {WantedFirmware} ou mais novo.";
+        public bool HasIdleBright => Ready && values.ContainsKey("idlebr");
+        public bool Outdated => Ready && !HasIdleBright;
+        public string OutdatedText => $"Para ter todos os ajustes da espera, grave no aro o firmware {WantedFirmware} ou mais novo.";
 
         public int Bright { get => Get("bright"); set => Set("bright", value); }
         public bool LedRev { get => Get("ledrev") != 0; set => Set("ledrev", value ? 1 : 0); }
         public int EncMs { get => Get("encms"); set => Set("encms", value); }
         public int Debounce { get => Get("debounce"); set => Set("debounce", value); }
         public int Idle { get => Get("idle"); set => Set("idle", value); }
+        public int IdleBright { get => Get("idlebr"); set => Set("idlebr", value); }
         public bool IdleUsesColor => HasIdle && Idle >= 2;
 
         public Color IdleColor
@@ -104,6 +107,27 @@ namespace OnTrackAro
 
         public void TestLeds() => link?.TestLeds();
 
+        /// <summary>
+        /// Último brilho do SimHub que a espera já acompanhou. Fica salvo no SimHub: sem isso, abrir o programa desfaria um
+        /// brilho de espera escolhido na aba. Vazio na primeira vez.
+        /// </summary>
+        public int? FollowedBright { get; set; }
+
+        /// <summary>O brilho do dispositivo mudou no SimHub. Quem desenha a espera é o aro, então ela precisa ser avisada.</summary>
+        public void SetSimHubBright(int value)
+        {
+            simHubBright = value;
+            FollowSimHub();
+        }
+
+        private void FollowSimHub()
+        {
+            if (!(simHubBright is int value) || value == FollowedBright || !HasIdleBright) return;
+            // Na primeira vez ninguém mexeu no controle ainda: a espera só pode ficar mais fraca, nunca mais forte
+            if (FollowedBright != null || value < IdleBright) IdleBright = value;
+            FollowedBright = value;
+        }
+
         public void OnConnection(bool value)
         {
             connected = value;
@@ -131,6 +155,7 @@ namespace OnTrackAro
                     if (!held && item.Value.Type == JTokenType.Integer) values[item.Key] = (int)item.Value;
                 }
                 RaiseAll();
+                FollowSimHub();
             }
             if (message["state"] is JObject state && state["btn"] != null)
             {

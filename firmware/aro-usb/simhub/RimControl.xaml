@@ -95,7 +95,7 @@
             <StackPanel>
                 <ui:TitledSlider Title="Brilho máximo (%)" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
                                  ShowResetButton="True" ResetValue="30" Value="{Binding Bright, Mode=TwoWay}" />
-                <TextBlock Style="{StaticResource Hint}" Text="O brilho que você escolhe nos efeitos do SimHub vale em cima deste." />
+                <TextBlock Style="{StaticResource Hint}" Text="Vale para tudo: RPM, espera e teste. O brilho escolhido no SimHub vale em cima deste." />
                 <styles:SHToggleCheckbox IsChecked="{Binding LedRev, Mode=TwoWay}">Inverter a ordem dos LEDs</styles:SHToggleCheckbox>
                 <styles:SHButtonPrimary HorizontalAlignment="Left" Margin="0,12,0,0" Click="TestLeds_Click">Testar LEDs</styles:SHButtonPrimary>
                 <TextBlock Style="{StaticResource Hint}" Text="Enche de branco da esquerda para a direita e pisca vermelho 1 vez, verde 2 e azul 3." />
@@ -127,6 +127,11 @@
                         <Button Style="{StaticResource Swatch}" Background="#FFFFFF" />
                         <xctk:ColorPicker Width="110" Height="30" UsingAlphaChannel="False" DisplayColorAndName="False"
                                           SelectedColor="{Binding IdleColor, Mode=TwoWay}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,12,0,0" Visibility="{Binding HasIdleBright, Converter={StaticResource Visible}}">
+                        <ui:TitledSlider Title="Brilho da espera (%)" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                         ShowResetButton="True" ResetValue="50" Value="{Binding IdleBright, Mode=TwoWay}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Em % do brilho máximo. Mexer no brilho do aro no SimHub muda este também. Para a espera ficar diferente, ajuste aqui depois." />
                     </StackPanel>
                 </StackPanel>
             </StackPanel>

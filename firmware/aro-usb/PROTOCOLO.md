@@ -1,6 +1,6 @@
 # Protocolo do aro USB ↔ OnTrack
 
-Como o app conversa com o aro com fio (firmware desta pasta, versão 2.3.0).
+Como o app conversa com o aro com fio (firmware desta pasta, versão 2.4.0).
 É separado de tudo do OpenFFBoard: `ontrack/board.py` e `ontrack/protocol.py` não participam.
 
 **Substitui o protocolo Bluetooth** de `firmware/aro-sem-fio/PROTOCOLO.md`. As mensagens JSON são quase as mesmas;
@@ -63,23 +63,24 @@ Quem manda é a aba do aro no SimHub; o OnTrack não precisa mandar.
 
 ### `info`
 ```json
-{"info":{"fw":"2.3.0","model":"formula","name":"OnTrack Aro","buttons":16,"encoders":2,"leds":10}}
+{"info":{"fw":"2.4.0","model":"formula","name":"OnTrack Aro","buttons":16,"encoders":2,"leds":10}}
 ```
 `model` diz qual foto e quais posições de botão usar.
 
 ### `config`
 ```json
-{"config":{"encms":50,"debounce":5,"bright":30,"ledrev":0,"idle":1,"idler":0,"idleg":80,"idleb":255}}
+{"config":{"encms":50,"debounce":5,"bright":30,"ledrev":0,"idle":1,"idler":0,"idleg":80,"idleb":255,"idlebr":50}}
 ```
 
 | Ajuste | Faixa | Padrão | O que faz |
 |---|---|---|---|
 | `encms` | 10 a 200 | 50 | ms que cada clique de encoder fica apertado |
 | `debounce` | 1 a 30 | 5 | ms de filtro contra trepidação dos botões |
-| `bright` | 0 a 100 | 30 | brilho máximo dos LEDs, em %. O brilho do SimHub vale em cima deste |
+| `bright` | 0 a 100 | 30 | brilho máximo dos LEDs, em %. O brilho do SimHub vale em cima deste, e só para as cores que ele manda |
 | `ledrev` | 0 ou 1 | 0 | 1 inverte a ordem dos LEDs |
 | `idle` | 0 a 3 | 1 | animação de espera: 0 apagado, 1 arco-íris, 2 cometa, 3 cor fixa |
 | `idler`, `idleg`, `idleb` | 0 a 255 | 0, 80, 255 | vermelho, verde e azul da cor do cometa e da cor fixa |
+| `idlebr` | 0 a 100 | 50 | brilho da espera, em % de `bright` |
 
 A espera aparece enquanto o SimHub não está mandando cores. Com ele aberto, veja `game` abaixo.
 
