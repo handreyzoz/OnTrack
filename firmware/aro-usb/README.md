@@ -6,8 +6,8 @@ Firmware de um aro com fio: o USB passa pelo engate rápido. Os jogos veem um co
 A conversa com o app está em [PROTOCOLO.md](PROTOCOLO.md).
 
 ## Peças
-- 1 **Blue Pill** (STM32F103C8) e 1 ST-Link para gravar.
-- 2 borboletas de câmbio (microchaves) e 8 botões de pressão.
+- 1 **Blue Pill** (STM32F103C8) e 1 ST-Link para a primeira gravação. Depois o aro atualiza pelo cabo USB.
+- 2 borboletas de câmbio (microchaves) e 4 botões de pressão.
 - 2 encoders **EC11** em módulo de 5 pinos (GND, S1, S2, KEY, 5V).
 - 10 LEDs **WS2812B** de 5 V.
 - 1 resistor de **1 kΩ** (serve de 470 Ω a 2,2 kΩ) e 1 capacitor de **100 µF** (10 V ou mais), para os LEDs.
@@ -30,17 +30,18 @@ Vista de cima, com a USB para cima. Na placa os nomes vêm sem o "P": PA7 é `A7
                          A15 ┤         ├ A6  ── botão 4
                          B3  ┤         ├ A5  ── botão 5
                          B4  ┤         ├ A4  ── botão 6
-                         B5  ┤         ├ A3  ── botão 7
-       S1 do encoder 1 ─ B6  ┤         ├ A2  ── botão 8
-       S2 do encoder 1 ─ B7  ┤         ├ A1  ── botão 9
-      KEY do encoder 1 ─ B8  ┤         ├ A0  ── botão 10
+                         B5  ┤         ├ A3
+       S1 do encoder 1 ─ B6  ┤         ├ A2
+       S2 do encoder 1 ─ B7  ┤         ├ A1
+      KEY do encoder 1 ─ B8  ┤         ├ A0
                          B9  ┤         ├ C15
            5V dos LEDs ─ 5V  ┤         ├ C14
           GND dos LEDs ─ G   ┤         ├ C13
                          3.3 ┤         ├ VB
                              └─[SWD]───┘
 ```
-Confira os nomes impressos na sua placa antes de soldar.
+Confira os nomes impressos na sua placa antes de soldar. Os pinos A0 a A3 estão livres para mais 4 botões: acrescente no
+`src/config.h`. O A11 e o A12 são da USB, não ligue nada neles.
 
 ## Ligações
 
@@ -85,7 +86,7 @@ PC ── cabo USB ── fusível no 5V ── anel coletor ── engate (4 vi
 - Se o anel tiver vias sobrando, use duas para o 5V e duas para o GND.
 - **Antes de ligar no PC,** confira que 5V e GND não estão em curto nem trocados, também com o aro girando.
 
-## Gravar
+## Gravar a primeira vez
 
 ### Antes da primeira vez
 Com a placa desligada, meça a resistência entre **A12** e **3.3**. O certo é perto de **1,5 kΩ**. Se der 10 kΩ, solde um
@@ -110,13 +111,29 @@ pio run -t upload
 A primeira vez demora alguns minutos, porque ele baixa as ferramentas. Se a gravação não conectar, segure o RESET da
 placa e solte quando aparecer a tentativa de conexão.
 
+Ele grava dois programas: o **programa de atualização** (`boot/`, os primeiros 10 KB da memória) e o **firmware do aro** (`src/`).
+Os ajustes ficam no último 1 KB. O primeiro só o ST-Link troca, então deixe os 4 pinos dele alcançáveis na case.
+
 ### LED da placa
 
 | LED | Quer dizer |
 |---|---|
 | Piscando 1 vez por segundo | ligado, mas sem conversa com o PC |
 | Aceso | conectado no PC |
+| Piscando depressa | no modo de atualização |
 | Apagado | PC dormindo, ou placa sem energia |
+
+## Atualizar pelo USB
+Sem ST-Link e sem abrir o aro, de um destes jeitos:
+- **Na aba Aro do SimHub:** quando ela traz um firmware mais novo que o do aro, aparece o botão **Atualizar**.
+- **Sem o SimHub:** compile com `pio run` e rode `python tools/testar_aro.py atualizar`.
+
+Leva alguns segundos. O aro some do PC, a barra fica azul e vai enchendo de verde, e ele volta sozinho com os mesmos ajustes.
+
+- **O cabo soltou no meio:** ligue de novo. A barra acende azul, e é só repetir a atualização.
+- **O firmware novo não funciona:** ligue o aro segurando **as duas borboletas** por 1 segundo, até a barra ficar azul, e grave
+  outro. Se o firmware travar 5 vezes seguidas, o aro entra nesse modo sozinho.
+- **Entrou nesse modo sem querer:** sem ninguém gravando, ele volta ao normal em 1 minuto. Tirar e pôr o cabo também resolve.
 
 ## Testar
 Ao ligar, a barra enche de branco, da esquerda para a direita, e passa aos poucos para um arco-íris de espera, até o SimHub assumir
@@ -144,8 +161,9 @@ O SimHub manda o RPM para os LEDs, e a aba **Aro**, na página do dispositivo, m
 
 ### Instalar
 1. Feche o SimHub, inclusive no ícone perto do relógio.
-2. Na pasta `simhub/`, compile com `dotnet build -c Release` e rode o `instalar.bat`.
-3. Abra o SimHub, vá em **Devices → Add new device** e escolha o **OnTrack Aro**. Ele não aparece sozinho na lista.
+2. Compile o firmware com `pio run`: ele vai dentro da aba, para atualizar o aro por ela.
+3. Na pasta `simhub/`, compile com `dotnet build -c Release` e rode o `instalar.bat`.
+4. Abra o SimHub, vá em **Devices → Add new device** e escolha o **OnTrack Aro**. Ele não aparece sozinho na lista.
 
 Para desinstalar, feche o SimHub e apague `OnTrackAro.dll` e `DevicesDefinitions\User\OnTrackAro` da pasta dele.
 
@@ -159,6 +177,7 @@ Os LEDs acendem de 70% a 97% do giro de troca (4 verdes, 3 amarelos e 3 vermelho
 - **Brilho máximo:** vale para tudo e começa em 30%. O brilho escolhido no SimHub vale em cima deste.
 - **Brilho da espera:** mexer no brilho do aro no SimHub, geral ou dos LEDs, muda este também. Para a espera ficar diferente da barra de RPM, ajuste este depois.
 - **Espera:** aparece quando não há jogo rodando e nenhum efeito do SimHub está aceso.
+- **Firmware:** mostra a versão do aro e atualiza pelo USB. Só funciona com o jogo fechado.
 
 ### Cadastro à mão
 O `instalar.bat` já faz isto. Se um dia precisar refazer, use **Devices → Utilities → Device definition authoring tools → New**,

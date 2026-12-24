@@ -68,7 +68,11 @@ bool settingsSet(const char* key, long value) {
 }
 
 void settingsLoop(uint32_t now) {
-  if (!dirty || now - changedAt < SAVE_DELAY_MS) return;
+  if (now - changedAt >= SAVE_DELAY_MS) settingsSave();
+}
+
+void settingsSave() {
+  if (!dirty) return;
   dirty = false;
   writeWord(0, MAGIC);
   writeWord(1, SETTINGS_COUNT);

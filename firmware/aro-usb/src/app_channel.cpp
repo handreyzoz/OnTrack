@@ -6,6 +6,7 @@
 #include "inputs.h"
 #include "leds.h"
 #include "settings.h"
+#include "update.h"
 #include "usb_device.h"
 
 static constexpr uint32_t STATE_PERIOD_MS = 5000;  // estado mesmo sem mudança
@@ -58,6 +59,7 @@ static void sendInfo() {
   info["buttons"] = TOTAL_BUTTONS;
   info["encoders"] = ENCODER_COUNT;
   info["leds"] = LED_COUNT;
+  if (const uint32_t boot = updateBootVersion()) info["boot"] = boot;
   sendJson(doc);
 }
 
@@ -115,6 +117,16 @@ static void handleMessage(const char* line) {
       sendWord("test", "ok");
     } else {
       sendWord("erro", "test");
+    }
+  }
+
+  if (doc["update"].is<int>()) {  // reinicia no modo de atualização
+    known = true;
+    if (doc["update"].as<int>() == 1 && updateBootVersion()) {
+      updateRequest(millis());
+      sendWord("update", "ok");
+    } else {
+      sendWord("erro", "update");
     }
   }
 

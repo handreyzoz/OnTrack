@@ -8,6 +8,7 @@
 #include "inputs.h"
 #include "leds.h"
 #include "settings.h"
+#include "update.h"
 #include "usb_device.h"
 
 // LED da placa: aceso com o PC conectado, piscando sem ele. Acende em LOW.
@@ -34,5 +35,6 @@ void loop() {
   ledsLoop(now, usbSuspended());
   appLoop(now, buttons);
   settingsLoop(now);
+  updateLoop(now);
   updateStatusLed(now);
 }

@@ -40,6 +40,8 @@ namespace OnTrackAro
         /// <summary>Uma mensagem inteira do aro.</summary>
         public event Action<JObject> Message;
         public event Action<bool> ConnectionChanged;
+        /// <summary>Há um aro esperando um firmware novo, em vez de um aro funcionando.</summary>
+        public event Action<bool> UpdateModeChanged;
 
         public RimLink()
         {
@@ -65,6 +67,13 @@ namespace OnTrackAro
         {
             lock (gate)
                 if (stream != null) pendingLines.Add("{\"test\":\"leds\"}");
+        }
+
+        /// <summary>Pede para o aro reiniciar no modo de atualização.</summary>
+        public void RequestUpdate()
+        {
+            lock (gate)
+                if (stream != null) pendingLines.Add("{\"update\":1}");
         }
 
         /// <summary>Avisa se há jogo rodando. Pode ser chamado a cada quadro.</summary>
@@ -107,9 +116,12 @@ namespace OnTrackAro
 
         private void Run()
         {
+            bool updateMode = false;
             while (!stop.WaitOne(0))
             {
                 var opened = Open();
+                bool waiting = opened == null && RimUpdater.Waiting;
+                if (waiting != updateMode) UpdateModeChanged?.Invoke(updateMode = waiting);
                 if (opened == null)
                 {
                     stop.WaitOne(RetryMs);

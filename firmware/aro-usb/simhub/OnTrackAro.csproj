@@ -1,10 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Aba do aro no SimHub. Compilar: dotnet build -c Release. Instalar: instalar.bat -->
+  <!-- Aba do aro no SimHub. Compile antes o firmware (pio run, na pasta de cima): ele vai dentro da aba.
+       Compilar: dotnet build -c Release. Instalar: instalar.bat -->
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <UseWPF>true</UseWPF>
     <LangVersion>latest</LangVersion>
-    <Version>1.2.1</Version>
+    <Version>1.3.0</Version>
     <DebugType>none</DebugType>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- O SimHub cria esta variável quando abre pela primeira vez -->
@@ -17,5 +18,8 @@
       <HintPath>$(SimHubDir)%(Identity).dll</HintPath>
       <Private>false</Private>
     </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="firmware\aro.bin" LogicalName="aro.bin" Condition="Exists('firmware\aro.bin')" />
   </ItemGroup>
 </Project>

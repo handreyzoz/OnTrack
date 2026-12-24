@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Newtonsoft.Json.Linq;
@@ -46,6 +47,10 @@ namespace OnTrackAro
         private bool connected;
         private int? simHubBright;
         private string name = "OnTrack Aro", firmware = "";
+        private readonly RimFirmware bundled = RimFirmware.Bundled();
+        private bool canUpdate, updateMode, updating, gameRunning;
+        private int updatePercent;
+        private string updateResult = "";
 
         public event PropertyChangedEventHandler PropertyChanged;
 
@@ -60,6 +65,7 @@ namespace OnTrackAro
         public bool Ready => connected && values.Count > 0;
 
         public string Status =>
+            updating || updateMode ? "Aro no modo de atualização" :
             !connected ? "Aro desconectado. Confira o cabo USB." :
             !Ready ? "Conectando..." : $"{name} conectado, firmware {firmware}";
 
@@ -87,12 +93,92 @@ namespace OnTrackAro
             }
         }
 
+        // ---------------------------------------------------------------- atualização do firmware
+
+        /// <summary>O aro está ligado, funcionando ou esperando um firmware.</summary>
+        public bool ShowFirmware => Ready || updateMode || updating;
+        public bool Updating => updating;
+        public int UpdatePercent => updatePercent;
+        public string UpdateResult => updateResult;
+        public bool HasUpdateResult => updateResult != "";
+
+        private bool Newer => bundled != null && Version.TryParse(firmware, out var now) && bundled.Version > now;
+
+        public string FirmwareText =>
+            updating ? $"Atualizando: {updatePercent}%. Não tire o cabo." :
+            updateMode ? "O aro está esperando um firmware. Clique em Atualizar para gravar." :
+            !canUpdate ? $"O aro está com o firmware {firmware}, que só atualiza com o ST-Link." :
+            Newer ? $"O aro está com o firmware {firmware}. Há uma versão mais nova." :
+            $"O aro está com o firmware {firmware}, o mais novo que esta aba tem.";
+
+        public bool OfferUpdate => !updating && bundled != null && (updateMode || canUpdate && Newer);
+        public string OfferText => $"Atualizar para {bundled?.Version}";
+        public bool OfferFile => !updating && (updateMode || canUpdate);
+        /// <summary>O aro some do jogo enquanto atualiza.</summary>
+        public bool UpdateAllowed => !gameRunning;
+        public bool UpdateBlocked => gameRunning && ShowFirmware;
+
+        public void UpdateBundled() => Update(bundled);
+
+        public void UpdateFrom(byte[] file)
+        {
+            var chosen = RimFirmware.Parse(file);
+            if (chosen == null) SetResult("Este arquivo não é um firmware inteiro deste aro. Nada mudou.");
+            else Update(chosen);
+        }
+
+        private async void Update(RimFirmware chosen)
+        {
+            if (updating || chosen == null || gameRunning) return;
+            updating = true;
+            updatePercent = 0;
+            updateResult = "";
+            RaiseAll();
+            if (!updateMode) link?.RequestUpdate();
+            string result;
+            try
+            {
+                await Task.Run(() => RimUpdater.Write(chosen, percent => dispatcher.BeginInvoke((Action)(() => SetPercent(percent)))));
+                result = $"Pronto: firmware {chosen.Version} gravado.";
+                updateMode = false; // o aro já saiu dele; o RimLink percebe em até 1 s
+            }
+            catch (RimUpdateException e)
+            {
+                result = $"Não deu: {e.Message}. Tire e ponha o cabo e tente de novo.";
+            }
+            updating = false;
+            SetResult(result);
+        }
+
+        private void SetPercent(int percent)
+        {
+            if (percent == updatePercent) return;
+            updatePercent = percent;
+            Raise(nameof(UpdatePercent));
+            Raise(nameof(FirmwareText));
+        }
+
+        private void SetResult(string text)
+        {
+            updateResult = text;
+            RaiseAll();
+        }
+
+        public void OnUpdateMode(bool value)
+        {
+            updateMode = value;
+            RaiseAll();
+        }
+
+        // ---------------------------------------------------------------- conversa com o aro
+
         public void Start()
         {
             if (link != null) return;
             link = new RimLink();
             link.ConnectionChanged += value => dispatcher.BeginInvoke((Action)(() => OnConnection(value)));
             link.Message += message => dispatcher.BeginInvoke((Action)(() => OnMessage(message)));
+            link.UpdateModeChanged += value => dispatcher.BeginInvoke((Action)(() => OnUpdateMode(value)));
             link.Start();
         }
 
@@ -103,7 +189,18 @@ namespace OnTrackAro
             OnConnection(false);
         }
 
-        public void SetGame(bool running) => link?.SetGame(running);
+        /// <summary>Pode ser chamado a cada quadro, de qualquer thread.</summary>
+        public void SetGame(bool running)
+        {
+            link?.SetGame(running);
+            if (gameRunning == running) return;
+            gameRunning = running;
+            dispatcher.BeginInvoke((Action)(() =>
+            {
+                Raise(nameof(UpdateAllowed));
+                Raise(nameof(UpdateBlocked));
+            }));
+        }
 
         public void TestLeds() => link?.TestLeds();
 
@@ -143,6 +240,7 @@ namespace OnTrackAro
             {
                 name = (string)info["name"] ?? name;
                 firmware = (string)info["fw"] ?? "";
+                canUpdate = info["boot"] != null;
                 BuildButtons((int?)info["buttons"] ?? 0, (int?)info["encoders"] ?? 0);
                 RaiseAll();
             }

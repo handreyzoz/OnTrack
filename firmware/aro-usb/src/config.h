@@ -1,12 +1,12 @@
 // Configuração da montagem do aro. É o único arquivo que muda de um aro para outro.
 //
-// Montagem atual: Blue Pill com 2 borboletas de câmbio, 8 botões, 2 encoders EC11 com clique e 10 LEDs WS2812B.
+// Montagem atual: Blue Pill com 2 borboletas de câmbio, 4 botões, 2 encoders EC11 com clique e 10 LEDs WS2812B.
 // As ligações estão no README.md.
 #pragma once
 
 #include <Arduino.h>
 
-#define FW_VERSION "2.5.1"
+#define FW_VERSION "2.6.1"
 #define DEVICE_NAME "OnTrack Aro"  // nome no Windows
 #define RIM_MODEL "formula"        // diz ao app qual foto do aro usar
 
@@ -19,24 +19,20 @@
 const uint32_t BUTTON_PINS[] = {
     PB1,   // botão 1: borboleta de subir marcha
     PB0,   // botão 2: borboleta de descer marcha
-    PA7,   // botões 3 a 10
+    PA7,   // botões 3 a 6
     PA6,
     PA5,
     PA4,
-    PA3,
-    PA2,
-    PA1,
-    PA0,
-    PB8,   // botão 11: clique do encoder 1 (KEY)
-    PB12,  // botão 12: clique do encoder 2 (KEY)
+    PB8,   // botão 7: clique do encoder 1 (KEY)
+    PB12,  // botão 8: clique do encoder 2 (KEY)
 };
 
 // ---------- Encoders ----------
 // {S2, S1} de cada encoder. Cada um vira 2 botões, depois dos de cima: horário e anti-horário.
 // Se girar ao contrário, troque os dois pinos de lugar.
 const uint32_t ENCODER_PINS[][2] = {
-    {PB7, PB6},    // encoder 1: botões 13 e 14
-    {PB14, PB13},  // encoder 2: botões 15 e 16
+    {PB7, PB6},    // encoder 1: botões 9 e 10
+    {PB14, PB13},  // encoder 2: botões 11 e 12
 };
 // Passos por clique: 4 na maioria dos EC11. Se só contar a cada dois cliques, use 2.
 #define ENCODER_STEPS_PER_DETENT 4

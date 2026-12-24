@@ -26,3 +26,5 @@ void settingsLoad();
 bool settingsSet(const char* key, long value);
 // Grava na flash um pouco depois da última mudança
 void settingsLoop(uint32_t now);
+// Grava já, se houver mudança
+void settingsSave();

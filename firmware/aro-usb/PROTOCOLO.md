@@ -1,6 +1,6 @@
 # Protocolo do aro USB ↔ OnTrack
 
-Como o app conversa com o aro com fio (firmware desta pasta, versão 2.5.1).
+Como o app conversa com o aro com fio (firmware desta pasta, versão 2.6.1).
 É separado de tudo do OpenFFBoard: `ontrack/board.py` e `ontrack/protocol.py` não participam.
 
 **Substitui o protocolo Bluetooth** de `firmware/aro-sem-fio/PROTOCOLO.md`. As mensagens JSON são quase as mesmas;
@@ -51,6 +51,7 @@ Relatórios de 64 bytes, com o mesmo formato nos dois sentidos:
 | `{"set":{"bright":40}}` | `config` com os valores que valeram |
 | `{"test":"leds"}` | `{"test":"ok"}`, e os LEDs fazem o teste por uns 9 s: enchem de branco e piscam vermelho 1 vez, verde 2 e azul 3 |
 | `{"game":0}` ou `{"game":1}` | nenhuma |
+| `{"update":1}` | `{"update":"ok"}`, e o aro reinicia no modo de atualização (veja "Atualização") |
 
 No `set`, podem ir vários ajustes de uma vez. Ajuste desconhecido é ignorado, e valor fora da faixa vai para o limite.
 O aro grava os ajustes nele mesmo, 1,5 s depois da última mudança.
@@ -63,7 +64,7 @@ Quem manda é a aba do aro no SimHub; o OnTrack não precisa mandar.
 
 ### `info`
 ```json
-{"info":{"fw":"2.5.1","model":"formula","name":"OnTrack Aro","buttons":16,"encoders":2,"leds":10}}
+{"info":{"fw":"2.6.1","model":"formula","name":"OnTrack Aro","buttons":12,"encoders":2,"leds":10,"boot":1}}
 ```
 `model` diz qual foto e quais posições de botão usar.
 
@@ -93,20 +94,51 @@ O aro manda sozinho quando algo muda e a cada 5 s. Não precisa pedir nem assina
 - `simhub`: se o SimHub está mandando cores para os LEDs.
 
 ### Erros
-`{"erro":"json"}`, `{"erro":"get"}`, `{"erro":"test"}` e `{"erro":"desconhecido"}`.
+`{"erro":"json"}`, `{"erro":"get"}`, `{"erro":"test"}`, `{"erro":"update"}` e `{"erro":"desconhecido"}`.
 
 ## Numeração dos botões
 
 | Botões | Origem |
 |---|---|
 | 1, 2 | borboletas de câmbio (1 sobe, 2 desce) |
-| 3 a 10 | 8 botões |
-| 11, 12 | clique dos encoders 1 e 2 |
-| 13, 14 | encoder 1: horário, anti-horário |
-| 15, 16 | encoder 2: horário, anti-horário |
+| 3 a 6 | 4 botões |
+| 7, 8 | clique dos encoders 1 e 2 |
+| 9, 10 | encoder 1: horário, anti-horário |
+| 11, 12 | encoder 2: horário, anti-horário |
 
 A montagem muda em `src/config.h`, e `info.buttons` diz o total.
 Quais botões ficam em que ponto da foto de cada `model` é decisão do app.
+
+## Atualização
+Só existe se o `info` tiver `boot`, a versão do programa de atualização. Depois do `{"update":1}`, o aro sai do USB e volta como
+**outro dispositivo**: VID `0xF055`, PID `0xA521`, página de uso `0xFF02`, com o mesmo número de série.
+
+O PC manda um comando por vez e espera a resposta. São relatórios de 64 bytes, com o ID `0x01` no primeiro e números em
+little-endian:
+
+| Comando | Bytes a partir do 1 | O que faz |
+|---|---|---|
+| Informar | `1` | só responde |
+| Começar | `2`, tamanho (4) | prepara para receber |
+| Dados | `3`, posição (4), quantidade (1), até 56 bytes | em ordem, em múltiplos de 4 |
+| Terminar | `4` | confere tudo e grava o começo do firmware |
+| Abrir | `5` | reinicia com o firmware gravado |
+
+| Byte da resposta | Conteúdo |
+|---|---|
+| 1 | o comando |
+| 2 | `0` certo, `1` tamanho, `2` fora de ordem, `3` arquivo errado, `4` a memória não gravou, `5` comando desconhecido |
+| 3 | versão do programa de atualização |
+| 4 | `1` se há um firmware inteiro gravado |
+| 5 a 8 | próxima posição esperada: se der `2`, continue dela |
+| 9 a 12 | tamanho do que está chegando |
+| 13 a 16 | maior firmware que cabe |
+| 17 a 20 | versão do firmware gravado: 2.6.0 é `0x00020600` |
+
+- O arquivo é o `firmware.bin` que o `pio run` gera. O cabeçalho dele está em `src/image.h`, e o aro confere antes de apagar o antigo.
+- Na resposta de "Dados", os bytes 4 e 17 a 20 vêm zerados. Para saber o que está gravado, mande "Informar".
+- Se nada chegar por 1 minuto e o firmware estiver inteiro, o aro volta ao normal sozinho.
+- Exemplo pronto: `cmd_update` em `tools/testar_aro.py`.
 
 ## Notas para o app
 - O PySide6 não tem acesso a HID. A biblioteca `hidapi` (`pip install hidapi`, `import hid`) funciona no Windows sem driver.

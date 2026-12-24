@@ -147,5 +147,23 @@
                 <TextBlock Style="{StaticResource Hint}" Text="Se um aperto conta duas vezes, aumente." />
             </StackPanel>
         </styles:SHSection>
+
+        <styles:SHSection Title="FIRMWARE" Visibility="{Binding ShowFirmware, Converter={StaticResource Visible}}">
+            <StackPanel>
+                <TextBlock Text="{Binding FirmwareText, Mode=OneWay}" TextWrapping="Wrap" />
+                <ProgressBar Width="360" Height="10" Margin="0,10,0,0" HorizontalAlignment="Left" Value="{Binding UpdatePercent, Mode=OneWay}"
+                             Visibility="{Binding Updating, Converter={StaticResource Visible}}" />
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0" IsEnabled="{Binding UpdateAllowed}">
+                    <styles:SHButtonPrimary Margin="0,0,10,0" Content="{Binding OfferText, Mode=OneWay}" Click="Update_Click"
+                                            Visibility="{Binding OfferUpdate, Converter={StaticResource Visible}}" />
+                    <styles:SHButtonSecondary Content="Escolher arquivo..." Click="UpdateFile_Click"
+                                              Visibility="{Binding OfferFile, Converter={StaticResource Visible}}" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Hint}" Text="Feche o jogo para atualizar: o aro some do PC por alguns segundos."
+                           Visibility="{Binding UpdateBlocked, Converter={StaticResource Visible}}" />
+                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding UpdateResult, Mode=OneWay}"
+                           Visibility="{Binding HasUpdateResult, Converter={StaticResource Visible}}" />
+            </StackPanel>
+        </styles:SHSection>
     </StackPanel>
 </UserControl>

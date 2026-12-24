@@ -1,4 +1,4 @@
-"""Testa o aro pelo USB, sem precisar do OnTrack nem do SimHub.
+"""Testa e atualiza o aro pelo USB, sem precisar do OnTrack nem do SimHub.
 
 Instalar uma vez:  pip install hidapi
 
@@ -8,22 +8,31 @@ Instalar uma vez:  pip install hidapi
   python testar_aro.py animacao [seg.]   mostra animações em todos os LEDs (padrão: duas voltas, 1 minuto)
   python testar_aro.py usb [segundos]    conta quedas, perdas e atraso do USB (padrão: 60 s)
   python testar_aro.py falar '{"get":"info"}'
+  python testar_aro.py atualizar [arq.]  grava o firmware novo (padrão: o que o "pio run" acabou de compilar)
 
 No teste "usb", rode com o cabo direto e depois pelo anel e pelo engate, e compare os números.
 Feche o SimHub antes dos testes "leds", "cores", "animacao" e "usb", para os dois não mandarem cores ao mesmo tempo.
 """
 import json
 import statistics
+import struct
 import sys
 import time
+import zlib
+from pathlib import Path
 
 import hid
 
 VID, PID = 0xF055, 0xA520  # iguais aos do config.h
+PID_UPDATE = 0xA521         # o aro no modo de atualização (boot/boot.cpp)
 PAGE_LEDS, PAGE_APP = 0xFF00, 0xFF01
 REPORT_LEDS, REPORT_APP = 0x68, 0x01
 CHUNK = 62
 LEDS = 10
+CMD_INFO, CMD_START, CMD_DATA, CMD_FINISH, CMD_RUN = range(1, 6)
+UPDATE_ERRORS = {1: "tamanho errado", 2: "fora de ordem", 3: "o arquivo não é um firmware inteiro deste aro",
+                 4: "a memória do aro não gravou", 5: "comando desconhecido"}
+BUILT = Path(__file__).resolve().parent.parent / "simhub" / "firmware" / "aro.bin"
 
 
 def open_page(page):
@@ -260,11 +269,124 @@ def cmd_usb(rim, seconds):
     return rim
 
 
+def version_text(version):
+    return f"{version >> 16}.{version >> 8 & 255}.{version & 255}"
+
+
+def read_firmware(path):
+    """Confere o arquivo do mesmo jeito que o aro vai conferir."""
+    image = Path(path).read_bytes()
+    if len(image) > 0x2C:
+        size, crc, magic, version = struct.unpack_from("<II4sI", image, 0x1C)
+        if magic == b"OTA1" and size == len(image) and crc == zlib.crc32(image[:0x20] + image[0x24:]):
+            return image, version
+    raise ValueError(f"{path} não é um firmware inteiro deste aro")
+
+
+class Updater:
+    """Fala com o aro no modo de atualização."""
+
+    def __init__(self, wait=8.0):
+        end = time.perf_counter() + wait
+        while True:
+            try:
+                info = next(iter(hid.enumerate(VID, PID_UPDATE)), None)
+                if info:
+                    self.dev = hid.device()
+                    self.dev.open_path(info["path"])
+                    return
+            except OSError:
+                pass  # o Windows ainda está preparando o dispositivo
+            if time.perf_counter() > end:
+                raise OSError("o aro não apareceu no modo de atualização")
+            time.sleep(0.1)
+
+    def close(self):
+        self.dev.close()
+
+    def ask(self, command, body=b"", timeout=2.0):
+        """Devolve status, há firmware inteiro, próxima posição e versão gravada."""
+        if self.dev.write((bytes([1, command]) + body).ljust(64, b"\0")) < 0:
+            raise OSError("o aro saiu do USB")
+        end = time.perf_counter() + timeout
+        while (left := end - time.perf_counter()) > 0:
+            report = bytes(self.dev.read(64, max(1, int(left * 1000))))
+            if len(report) >= 21 and report[1] == command:
+                _, status, _, valid, following, _, _, version = struct.unpack_from("<BBBBIIII", report, 1)
+                return status, valid, following, version
+        raise OSError("o aro parou de responder")
+
+
+def cmd_update(path):
+    image, version = read_firmware(path)
+    print(f"firmware {version_text(version)}, {len(image)} bytes")
+    if not hid.enumerate(VID, PID_UPDATE):
+        rim = Rim()
+        try:
+            info = rim.ask('{"get":"info"}', "info")
+            print("aro:", info)
+            if not (info or {}).get("boot"):
+                print("Este aro ainda não tem o programa de atualização. Grave uma vez com o ST-Link: pio run -t upload")
+                return 1
+            if rim.ask('{"update":1}', "update") != "ok":
+                print("O aro não aceitou entrar no modo de atualização.")
+                return 1
+        finally:
+            rim.close()
+    updater = Updater()
+    try:
+        start = time.perf_counter()
+
+        def check(answer):
+            if answer[0]:
+                raise ValueError(f"o aro recusou: {UPDATE_ERRORS.get(answer[0], answer[0])}")
+            return answer
+
+        check(updater.ask(CMD_START, struct.pack("<I", len(image))))
+        at = shown = 0
+        while at < len(image):
+            part = image[at:at + 56]
+            answer = updater.ask(CMD_DATA, struct.pack("<IB", at, len(part)) + part)
+            if answer[0] != 2:  # fora de ordem: continua de onde o aro disser
+                check(answer)
+            at = answer[2]
+            if at * 10 // len(image) > shown:
+                shown = at * 10 // len(image)
+                print(f"  {shown * 10}%", flush=True)
+        check(updater.ask(CMD_FINISH))
+        check(updater.ask(CMD_RUN))
+        print(f"gravado e conferido em {time.perf_counter() - start:.1f} s")
+    finally:
+        updater.close()
+    end = time.perf_counter() + 10
+    while time.perf_counter() < end:
+        time.sleep(0.3)
+        try:
+            rim = Rim()
+        except OSError:
+            continue
+        try:
+            info = rim.ask('{"get":"info"}', "info")
+            if info:
+                print("aro:", info)
+                return 0 if info["fw"] == version_text(version) else 1
+        finally:
+            rim.close()
+    print("O aro não voltou. Tire e ponha o cabo.")
+    return 1
+
+
 def main():
     args = sys.argv[1:]
-    if not args or args[0] not in ("botoes", "leds", "cores", "animacao", "usb", "falar") or (args[0] == "falar" and len(args) < 2):
+    if not args or args[0] not in ("botoes", "leds", "cores", "animacao", "usb", "falar", "atualizar") or (args[0] == "falar" and len(args) < 2):
         print(__doc__)
         return 2
+    if args[0] == "atualizar":
+        try:
+            return cmd_update(args[1] if len(args) > 1 else BUILT)
+        except (OSError, ValueError) as e:
+            print(f"Não deu: {e}.")
+            return 1
     try:
         rim = Rim()
     except OSError as e:
