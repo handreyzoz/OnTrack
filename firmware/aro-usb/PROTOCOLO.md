@@ -1,6 +1,6 @@
 # Protocolo do aro USB ↔ OnTrack
 
-Como o app conversa com o aro com fio (firmware desta pasta, versão 2.4.0).
+Como o app conversa com o aro com fio (firmware desta pasta, versão 2.5.1).
 É separado de tudo do OpenFFBoard: `ontrack/board.py` e `ontrack/protocol.py` não participam.
 
 **Substitui o protocolo Bluetooth** de `firmware/aro-sem-fio/PROTOCOLO.md`. As mensagens JSON são quase as mesmas;
@@ -63,7 +63,7 @@ Quem manda é a aba do aro no SimHub; o OnTrack não precisa mandar.
 
 ### `info`
 ```json
-{"info":{"fw":"2.4.0","model":"formula","name":"OnTrack Aro","buttons":16,"encoders":2,"leds":10}}
+{"info":{"fw":"2.5.1","model":"formula","name":"OnTrack Aro","buttons":16,"encoders":2,"leds":10}}
 ```
 `model` diz qual foto e quais posições de botão usar.
 

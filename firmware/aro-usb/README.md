@@ -119,7 +119,7 @@ placa e solte quando aparecer a tentativa de conexão.
 | Apagado | PC dormindo, ou placa sem energia |
 
 ## Testar
-Ao ligar, a barra enche de branco, da esquerda para a direita, e depois fica um arco-íris de espera até o SimHub assumir
+Ao ligar, a barra enche de branco, da esquerda para a direita, e passa aos poucos para um arco-íris de espera, até o SimHub assumir
 (o ajuste `idle` troca a animação ou desliga). No Windows, abra o `joy.cpl`: o "OnTrack Aro" aparece com
 os botões.
 

@@ -6,7 +6,7 @@
 
 #include <Arduino.h>
 
-#define FW_VERSION "2.4.0"
+#define FW_VERSION "2.5.1"
 #define DEVICE_NAME "OnTrack Aro"  // nome no Windows
 #define RIM_MODEL "formula"        // diz ao app qual foto do aro usar
 
@@ -46,3 +46,5 @@ const uint32_t ENCODER_PINS[][2] = {
 #define LED_COUNT 10
 // Corrente máxima dos LEDs, em mA. Se passar disso, o firmware baixa o brilho de todos.
 #define LED_MAX_MA 250
+// Brilho do branco que enche a barra ao ligar, em % do brilho máximo escolhido
+#define LED_START_PERCENT 25
