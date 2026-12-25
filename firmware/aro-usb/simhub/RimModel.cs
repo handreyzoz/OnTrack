@@ -19,6 +19,11 @@ namespace OnTrackAro
         public int Number { get; set; }
         public string Name { get; set; }
 
+        /// <summary>O lugar no desenho do aro, e o que vai escrito embaixo.</summary>
+        public double X { get; set; }
+        public double Y { get; set; }
+        public string Mark { get; set; }
+
         public bool On
         {
             get => on;
@@ -92,6 +97,21 @@ namespace OnTrackAro
                 Set("idleb", value.B);
             }
         }
+
+        // Lugar de cada botão no desenho do RimControl.xaml, na ordem dos números. Vale para a montagem do src/config.h:
+        // 2 borboletas, 4 botões e 2 encoders. Com outra, a tela mostra só a lista.
+        private const int DrawnEncoders = 2;
+        private static readonly (double X, double Y, string Mark)[] Spots =
+        {
+            (795, 472, "Marcha +"), (228, 472, "Marcha −"),
+            (290, 324, ""), (326, 289, ""), (697, 289, ""), (733, 324, ""),
+            (318, 675, ""), (706, 675, ""),
+            (233, 675, "↺"), (403, 675, "↻"),
+            (621, 675, "↺"), (791, 675, "↻"),
+        };
+
+        public bool HasPicture { get; private set; }
+        public bool HasList => !HasPicture;
 
         // ---------------------------------------------------------------- atualização do firmware
 
@@ -280,6 +300,7 @@ namespace OnTrackAro
             if (Buttons.Count == total) return;
             Buttons.Clear();
             int turns = total - 2 * encoders, clicks = turns - encoders;
+            HasPicture = total == Spots.Length && encoders == DrawnEncoders;
             for (int i = 0; i < total; i++)
             {
                 string label =
@@ -287,8 +308,9 @@ namespace OnTrackAro
                     i == 1 ? "Marcha −" :
                     i < clicks ? "Botão" :
                     i < turns ? $"Enc. {i - clicks + 1} clique" :
-                    $"Enc. {(i - turns) / 2 + 1} {((i - turns) % 2 == 0 ? "↻" : "↺")}";
-                Buttons.Add(new ButtonLamp { Number = i + 1, Name = label });
+                    $"Enc. {(i - turns) / 2 + 1} {((i - turns) % 2 == 0 ? "↺" : "↻")}";
+                var spot = HasPicture ? Spots[i] : default;
+                Buttons.Add(new ButtonLamp { Number = i + 1, Name = label, X = spot.X, Y = spot.Y, Mark = spot.Mark });
             }
         }
 

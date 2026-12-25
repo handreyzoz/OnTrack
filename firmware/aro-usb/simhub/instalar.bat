@@ -25,6 +25,9 @@ if errorlevel 1 goto copia
 if not exist "%DEV%" mkdir "%DEV%"
 copy /y "%~dp0dispositivo\device.json" "%DEV%\device.json" >nul
 if errorlevel 1 goto copia
+rem A foto do aro na lista de dispositivos
+copy /y "%~dp0dispositivo\thumbnail.png" "%DEV%\thumbnail.png" >nul
+if errorlevel 1 goto copia
 
 echo Instalado. Abra o SimHub, va em Devices e adicione o "OnTrack Aro".
 if /i not "%~1"=="/s" pause

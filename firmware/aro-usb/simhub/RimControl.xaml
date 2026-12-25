@@ -11,6 +11,29 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="0,2,0,8" />
         </Style>
+        <!-- Botão apertado. Apaga devagar, para dar para ver um toque curto de encoder -->
+        <Style x:Key="Glow" TargetType="Ellipse">
+            <Setter Property="Fill" Value="#FF8C1A" />
+            <Setter Property="Opacity" Value="0" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding On}" Value="True">
+                    <DataTrigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.EnterActions>
+                    <DataTrigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.35" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.ExitActions>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="Swatch" TargetType="Button">
             <Setter Property="Width" Value="30" />
             <Setter Property="Height" Value="30" />
@@ -45,7 +68,53 @@
                     </Ellipse>
                     <TextBlock Text="{Binding Status, Mode=OneWay}" VerticalAlignment="Center" />
                 </StackPanel>
-                <ItemsControl ItemsSource="{Binding Buttons}" Margin="0,14,0,0">
+                <!-- O aro de frente, em 1024 x 1024: as mesmas medidas da foto. O lugar de cada botão está no RimModel.cs -->
+                <Viewbox Width="480" Height="480" Margin="0,14,0,0" HorizontalAlignment="Left"
+                         Visibility="{Binding HasPicture, Converter={StaticResource Visible}}">
+                    <Canvas Width="1024" Height="1024">
+                        <Path Fill="#2C2F35" Stroke="#A0A8B4" StrokeThickness="4" Data="F0 M20.5,511.5 a491,491 0 1 0 982,0 a491,491 0 1 0 -982,0 Z M153.8,385 A380,380 0 0 1 869.2,385 L861,402 805,416 218,416 162,402 Z M144.3,608 L170,578 220,555 443,555 443,692 440,750 428,815 379.1,868 A380,380 0 0 1 144.3,608 Z M643.9,868 L595,815 583,750 580,692 580,555 803,555 853,578 878.7,608 A380,380 0 0 1 643.9,868 Z" />
+                        <Path Stroke="#50A0A8B4" StrokeThickness="3" StrokeDashArray="16 7" Data="M75.5,511.5 a436,436 0 1 0 872,0 a436,436 0 1 0 -872,0 Z" />
+                        <Path Fill="#2F6FD0" Stroke="#A0A8B4" StrokeThickness="3" Data="M497,21 L526,21 526,132 497,132 Z" />
+                        <Path Fill="#2C2F35" Stroke="#70A0A8B4" StrokeThickness="3" StrokeLineJoin="Round" Data="M330,554 L440,554 444,628 384,660 318,640 Z M693,554 L583,554 579,628 639,660 705,640 Z" />
+                        <Path Fill="#383C44" Stroke="#A0A8B4" StrokeThickness="4" StrokeLineJoin="Round" Data="M315,402 L320,372 282,366 252,334 253,310 310,252 339,252 436,300 587,300 684,252 713,252 770,310 771,334 741,366 703,372 708,402 722,420 302,420 Z" />
+                        <Path Fill="#212429" Stroke="#A0A8B4" StrokeThickness="4" StrokeLineJoin="Round" Data="M302,412 Q400,352 511.5,352 Q623,352 721,412 L721,545 Q721,554 710,554 L655,554 Q579,558 579,632 L579,692 444,692 444,632 Q444,558 368,554 L313,554 Q302,554 302,545 Z" />
+                        <Path Stroke="#60A0A8B4" StrokeThickness="3" Data="M29.5,511.5 a482,482 0 1 0 964,0 a482,482 0 1 0 -964,0 Z M368,268 L330,370 M655,268 L693,370 M430,802 L593,802 M410.5,481 a101,101 0 1 0 202,0 a101,101 0 1 0 -202,0 Z M497,662 a14,14 0 1 0 28,0 a14,14 0 1 0 -28,0 Z M497,380 a14,14 0 1 0 28,0 a14,14 0 1 0 -28,0 Z M410,431 a14,14 0 1 0 28,0 a14,14 0 1 0 -28,0 Z M585,431 a14,14 0 1 0 28,0 a14,14 0 1 0 -28,0 Z M410,532 a14,14 0 1 0 28,0 a14,14 0 1 0 -28,0 Z M585,532 a14,14 0 1 0 28,0 a14,14 0 1 0 -28,0 Z M497,583 a14,14 0 1 0 28,0 a14,14 0 1 0 -28,0 Z" />
+                        <Path Stroke="#A0A8B4" StrokeThickness="4" Data="M441.5,481 a70,70 0 1 0 140,0 a70,70 0 1 0 -140,0 Z" />
+                        <Path Fill="#212429" Stroke="#80A0A8B4" StrokeThickness="2" Data="M356.7,333 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 Z M389.2,333 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 Z M421.8,333 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 Z M454.3,333 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 Z M486.9,333 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 Z M519.5,333 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 Z M552,333 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 Z M584.5,333 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 Z M617.1,333 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 Z M649.6,333 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 Z" />
+                        <Path Fill="#212429" Stroke="#A0A8B4" StrokeThickness="4" Data="M259,675 a59,59 0 1 0 118,0 a59,59 0 1 0 -118,0 Z M647,675 a59,59 0 1 0 118,0 a59,59 0 1 0 -118,0 Z" />
+                        <Path Stroke="#70A0A8B4" StrokeThickness="10" StrokeDashArray="0.3 0.6" Data="M274,675 a44,44 0 1 0 88,0 a44,44 0 1 0 -88,0 Z M662,675 a44,44 0 1 0 88,0 a44,44 0 1 0 -88,0 Z" />
+                        <ItemsControl ItemsSource="{Binding Buttons}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                    <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Width="140" Margin="-70,-24,0,0" ToolTip="{Binding Name}">
+                                        <Grid Width="48" Height="48">
+                                            <Ellipse Fill="#4A505B" Stroke="#A0A8B4" StrokeThickness="3" />
+                                            <Ellipse Style="{StaticResource Glow}" />
+                                            <TextBlock Text="{Binding Number}" FontSize="25" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding Mark}" FontSize="25" Opacity="0.8" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Canvas>
+                </Viewbox>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Visibility="{Binding HasPicture, Converter={StaticResource Visible}}"
+                           Text="Os números são os botões no jogo. No encoder, o do meio é o clique e os dos lados são os giros." />
+                <!-- Montagem diferente da do desenho: só a lista -->
+                <ItemsControl ItemsSource="{Binding Buttons}" Margin="0,14,0,0"
+                              Visibility="{Binding HasList, Converter={StaticResource Visible}}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel MaxWidth="720" HorizontalAlignment="Left" />
@@ -56,31 +125,7 @@
                             <StackPanel Width="90" Margin="0,0,0,10">
                                 <Grid Width="38" Height="38">
                                     <Ellipse Fill="#30FFFFFF" />
-                                    <!-- Apaga devagar, para dar para ver um toque curto de encoder -->
-                                    <Ellipse Fill="#FF8C1A" Opacity="0">
-                                        <Ellipse.Style>
-                                            <Style TargetType="Ellipse">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding On}" Value="True">
-                                                        <DataTrigger.EnterActions>
-                                                            <BeginStoryboard>
-                                                                <Storyboard>
-                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
-                                                                </Storyboard>
-                                                            </BeginStoryboard>
-                                                        </DataTrigger.EnterActions>
-                                                        <DataTrigger.ExitActions>
-                                                            <BeginStoryboard>
-                                                                <Storyboard>
-                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.35" />
-                                                                </Storyboard>
-                                                            </BeginStoryboard>
-                                                        </DataTrigger.ExitActions>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Ellipse.Style>
-                                    </Ellipse>
+                                    <Ellipse Style="{StaticResource Glow}" />
                                     <TextBlock Text="{Binding Number}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Grid>
                                 <TextBlock Text="{Binding Name}" FontSize="11" Opacity="0.8" HorizontalAlignment="Center" Margin="0,4,0,0" />

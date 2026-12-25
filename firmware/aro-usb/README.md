@@ -45,6 +45,17 @@ Confira os nomes impressos na sua placa antes de soldar. Os pinos A0 a A3 estão
 
 ## Ligações
 
+### Onde cada um fica no aro
+Olhando de frente, como no desenho da aba Aro do SimHub:
+
+| | Esquerda | Direita |
+|---|---|---|
+| Borboleta | B0: desce, número 2 | B1: sobe, número 1 |
+| Botões, da esquerda para a direita | A7: número 3, A6: número 4 | A5: número 5, A4: número 6 |
+| Encoder | 1 (B6, B7 e B8): números 7, 9 e 10 | 2 (B12, B13 e B14): números 8, 11 e 12 |
+
+Se um botão acender no lugar errado do desenho, troque os fios ou a ordem dos pinos no `src/config.h`.
+
 ### Botões
 Cada um liga entre o pino e o **GND**, sem resistor e sem diodo. Um fio de GND só serve para todos.
 - **Botão de 4 pernas:** use duas em diagonal. As do mesmo lado podem já estar ligadas por dentro.
@@ -173,6 +184,7 @@ O dispositivo novo vem sem efeito nenhum, e por isso a barra fica apagada com o 
 Os LEDs acendem de 70% a 97% do giro de troca (4 verdes, 3 amarelos e 3 vermelhos), e na troca a barra pisca azul.
 
 ### Aba Aro
+- **Desenho do aro:** o botão apertado acende no lugar dele. Os números são os mesmos do jogo.
 - O que você muda vale na hora e fica gravado no aro, não no SimHub.
 - **Brilho máximo:** vale para tudo e começa em 30%. O brilho escolhido no SimHub vale em cima deste.
 - **Brilho da espera:** mexer no brilho do aro no SimHub, geral ou dos LEDs, muda este também. Para a espera ficar diferente da barra de RPM, ajuste este depois.
