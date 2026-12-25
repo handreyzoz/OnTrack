@@ -50,7 +50,7 @@ static void readEncoders() {
     if (!detent) continue;
     const int8_t half = ENCODER_STEPS_PER_DETENT / 2;
     if (e.steps >= half || e.steps <= -half) {
-      Pulse& p = pulses[2 * i + (e.steps > 0 ? 0 : 1)];
+      Pulse& p = pulses[2 * i + (e.steps > 0 ? 1 : 0)];  // anti-horário, horário
       if (p.queued < 10) p.queued++;
     }
     e.steps = 0;

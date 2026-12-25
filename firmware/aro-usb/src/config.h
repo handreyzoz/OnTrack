@@ -6,7 +6,7 @@
 
 #include <Arduino.h>
 
-#define FW_VERSION "2.6.1"
+#define FW_VERSION "2.6.2"
 #define DEVICE_NAME "OnTrack Aro"  // nome no Windows
 #define RIM_MODEL "formula"        // diz ao app qual foto do aro usar
 
@@ -16,6 +16,7 @@
 
 // ---------- Botões ----------
 // Cada botão liga entre o pino e o GND. A ordem é a numeração no jogo: 1, 2, 3...
+// O desenho da aba do SimHub conta com esta quantidade e esta ordem (Spots, em simhub/RimModel.cs).
 const uint32_t BUTTON_PINS[] = {
     PB1,   // botão 1: borboleta de subir marcha
     PB0,   // botão 2: borboleta de descer marcha
@@ -28,7 +29,7 @@ const uint32_t BUTTON_PINS[] = {
 };
 
 // ---------- Encoders ----------
-// {S2, S1} de cada encoder. Cada um vira 2 botões, depois dos de cima: horário e anti-horário.
+// {S2, S1} de cada encoder. Cada um vira 2 botões, depois dos de cima: anti-horário e horário.
 // Se girar ao contrário, troque os dois pinos de lugar.
 const uint32_t ENCODER_PINS[][2] = {
     {PB7, PB6},    // encoder 1: botões 9 e 10
