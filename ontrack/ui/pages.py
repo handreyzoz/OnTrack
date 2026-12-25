@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QI
 from .. import settings
 from ..board import CONNECTED, Board, list_ports
 from ..profiles import ProfileStore
+from ..rim import RimWatcher
 from . import icons, theme
 from .widgets import (LiveChart, SettingCard, StatTile, TorqueBar, WheelGauge, card, label, section)
 
@@ -80,6 +81,9 @@ class DashboardPage(Page):
         wl.addLayout(head)
         self.gauge = WheelGauge()
         wl.addWidget(self.gauge, 1)
+        self.rim = RimWatcher(self)
+        self.rim.changed.connect(self.gauge.set_rim)
+        self.rim.refresh()
         self.center_btn = QPushButton("  Centralizar aqui")
         self.center_btn.setIcon(icons.icon("center", theme.TEXT, 16))
         self.center_btn.setToolTip("Define a posição atual do volante como o centro")

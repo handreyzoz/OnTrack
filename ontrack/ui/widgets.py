@@ -288,8 +288,13 @@ class WheelGauge(QWidget):
         self.torque = 0.0
         self.active = False
         self.tele: dict = {}
+        self.rim = False                        # mostra o aro USB no lugar do volante de sempre
         self.setMinimumSize(260, 260)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+
+    def set_rim(self, connected: bool):
+        self.rim = connected
+        self.update()
 
     def set_angle(self, angle: float, rng: int, torque: float = 0.0, active: bool = True, tele: dict | None = None):
         self.angle, self.range, self.torque, self.active = angle, max(rng, 1), torque, active
@@ -331,12 +336,15 @@ class WheelGauge(QWidget):
         p.setBrush(qc(theme.TEXT))
         p.drawEllipse(dot, 4.5, 4.5)
 
-        # volante estilo fórmula (volante.png), girando junto com o real
+        # foto do aro USB ou do volante estilo fórmula, girando junto com o real
         r = R - 14
         p.save()
         p.translate(c)
         p.rotate(self.angle)
-        if formula_wheel.photo():
+        if self.rim and formula_wheel.photo(formula_wheel.RIM_PATH):
+            formula_wheel.draw_rim(p, r / formula_wheel.RIM_EXTENT, self.devicePixelRatioF(),
+                                   self.angle, self.torque, self.active, self.tele)
+        elif formula_wheel.photo():
             formula_wheel.draw_photo(p, r / formula_wheel.PHOTO_EXTENT, self.devicePixelRatioF(),
                                      self.angle, self.torque, self.active, self.tele)
         else:  # sem a foto, o volante desenhado em código

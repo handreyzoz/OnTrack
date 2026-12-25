@@ -1,9 +1,10 @@
 """Volante estilo fórmula do painel, com tela e LEDs ao vivo.
 
 O volante vem da foto volante.png (draw_photo): a tela da foto é coberta pela tela ao vivo e
-os LEDs dela acendem com o torque. Se o arquivo faltar, cai no volante desenhado em código
-(draw), em "unidades" (y para baixo) com o centro na origem: ~210 de largura, ~135 de altura,
-tudo dentro de um círculo de raio EXTENT em qualquer rotação.
+os LEDs dela acendem com o torque. Com o aro USB conectado, entra a foto dele (draw_rim).
+Se o arquivo faltar, cai no volante desenhado em código (draw), em "unidades" (y para baixo)
+com o centro na origem: ~210 de largura, ~135 de altura, tudo dentro de um círculo de raio
+EXTENT em qualquer rotação.
 """
 
 import math
@@ -30,30 +31,35 @@ PHOTO_LED_R = 6.2
 TOP_LED_COLORS = [theme.GREEN] * 4 + [theme.YELLOW] * 4 + [theme.RED] * 3 + ["#5B86FF"]
 SCREEN_UNITS_H = 49                             # altura da tela em que _screen foi desenhada
 
-_photo: QImage | None = None
-_photo_failed = False
-_photo_cache: tuple | None = None               # ((escala, dpr), pixmap)
+# Aro USB (firmware/aro-usb), em pixels da própria foto, 1024 x 1024. Os LEDs dela já vêm apagados.
+RIM_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "aro-ontrack.png")
+RIM_CENTER = QPointF(511.5, 511.5)
+RIM_EXTENT = 494
+RIM_LEDS = [QPointF(364.7 + 32.55 * i, 333.2) for i in range(10)]
+RIM_LED_R = 7.8
+RIM_LED_COLORS = [theme.GREEN] * 4 + [theme.YELLOW] * 3 + [theme.RED] * 3    # as do perfil de RPM no SimHub
+RIM_HUB = QPointF(511, 481)                     # círculo do centro: o aro não tem tela, o ângulo fica aqui
+RIM_HUB_R = 70
+
+_images: dict[str, QImage | None] = {}          # foto de cada arquivo, ou None se não abriu
+_photo_cache: tuple | None = None               # ((arquivo, escala, dpr), pixmap)
 
 
-def photo() -> QImage | None:
+def photo(path: str = PHOTO_PATH) -> QImage | None:
     """A foto do volante, ou None se ela não existir ou não abrir."""
-    global _photo, _photo_failed
-    if _photo is None and not _photo_failed:
-        im = QImage(PHOTO_PATH)
-        if im.isNull():
-            _photo_failed = True
-        else:
-            _photo = im.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
-    return _photo
+    if path not in _images:
+        im = QImage(path)
+        _images[path] = None if im.isNull() else im.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+    return _images[path]
 
 
-def _photo_pixmap(scale: float, dpr: float) -> QPixmap:
+def _photo_pixmap(path: str, scale: float, dpr: float) -> QPixmap:
     """A foto já reduzida para esta escala, com filtro suave. Assim cada quadro só gira
     uma imagem pronta, e o painel redesenha 25 vezes por segundo."""
     global _photo_cache
-    key = (round(scale, 4), dpr)
+    key = (path, round(scale, 4), dpr)
     if _photo_cache is None or _photo_cache[0] != key:
-        im = photo()
+        im = photo(path)
         scaled = im.scaled(max(1, round(im.width() * scale * dpr)), max(1, round(im.height() * scale * dpr)),
                            Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
         pm = QPixmap.fromImage(scaled)
@@ -68,7 +74,7 @@ def draw_photo(p: QPainter, scale: float, dpr: float, angle: float, torque: floa
     tele = tele or {}
     p.save()
     p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-    p.drawPixmap(QPointF(-PHOTO_CENTER.x() * scale, -PHOTO_CENTER.y() * scale), _photo_pixmap(scale, dpr))
+    p.drawPixmap(QPointF(-PHOTO_CENTER.x() * scale, -PHOTO_CENTER.y() * scale), _photo_pixmap(PHOTO_PATH, scale, dpr))
     p.scale(scale, scale)
     p.translate(-PHOTO_CENTER.x(), -PHOTO_CENTER.y())
 
@@ -94,6 +100,34 @@ def draw_photo(p: QPainter, scale: float, dpr: float, angle: float, torque: floa
     else:
         _text(p, scr, "IGNITION OFF" if stopped else "SEM SINAL", 8.5, theme.TEXT if stopped else theme.FAINT)
     p.restore()
+
+
+def draw_rim(p: QPainter, scale: float, dpr: float, angle: float, torque: float,
+             active: bool = True, tele: dict | None = None):
+    """Desenha a foto do aro USB, do mesmo jeito que draw_photo."""
+    stopped = (tele or {}).get("estop") == 1
+    p.save()
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    p.drawPixmap(QPointF(-RIM_CENTER.x() * scale, -RIM_CENTER.y() * scale), _photo_pixmap(RIM_PATH, scale, dpr))
+    p.scale(scale, scale)
+    p.translate(-RIM_CENTER.x(), -RIM_CENTER.y())
+
+    # LEDs: acendem com o torque; na parada de emergência, todos vermelhos
+    lit = round(min(1.0, abs(torque)) * len(RIM_LEDS)) if active else 0
+    for i, (c, color) in enumerate(zip(RIM_LEDS, RIM_LED_COLORS)):
+        _glow_dot(p, c, RIM_LED_R, theme.RED if stopped else color, stopped or i < lit)
+
+    # O ângulo fica sempre de pé, mesmo com o aro girado
+    p.translate(RIM_HUB)
+    p.rotate(-angle)
+    hub = QRectF(-RIM_HUB_R, -RIM_HUB_R, 2 * RIM_HUB_R, 2 * RIM_HUB_R)
+    if active:
+        text = f"{angle:.0f}°"
+        _text(p, hub, text, 50 if len(text) < 5 else 40, theme.TEXT)
+    else:
+        _text(p, hub, "IGNITION\nOFF" if stopped else "SEM\nSINAL", 23, theme.TEXT if stopped else theme.FAINT)
+    p.restore()
+
 
 LEFT_BUTTONS = ["#FF5A62", "#FFC46B", "#7FDCFF", "#FF4D5E", "#E08CFF"]
 RIGHT_BUTTONS = ["#5B86FF", "#5B86FF", "#EEF0FF", "#FFC46B", "#FF4D5E"]
