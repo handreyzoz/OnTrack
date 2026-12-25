@@ -27,12 +27,24 @@ class WheelPhotoTest(unittest.TestCase):
         self.assertTrue(area.contains(formula_wheel.PHOTO_SCREEN))
 
     def test_whole_wheel_fits_the_circle_it_turns_in(self):
-        c, ext = formula_wheel.PHOTO_CENTER, formula_wheel.PHOTO_EXTENT
-        im = self.im.convertToFormat(QImage.Format.Format_ARGB32)
+        self.check_fits(self.im, formula_wheel.PHOTO_CENTER, formula_wheel.PHOTO_EXTENT)
+
+    def check_fits(self, im, c, ext):
+        im = im.convertToFormat(QImage.Format.Format_ARGB32)
         for y in range(0, im.height(), 2):
             for x in range(0, im.width(), 2):
                 if im.pixelColor(x, y).alpha() > 40:
                     self.assertLessEqual(math.hypot(x - c.x(), y - c.y()), ext, (x, y))
+
+    def test_rim_photo_opens_and_its_live_parts_are_on_solid_places(self):
+        im = QImage(formula_wheel.RIM_PATH)
+        self.assertEqual((im.width(), im.height()), (1024, 1024))
+        self.assertEqual(len(formula_wheel.RIM_LEDS), len(formula_wheel.RIM_LED_COLORS))
+        for pt in [*formula_wheel.RIM_LEDS, formula_wheel.RIM_HUB]:
+            color = im.pixelColor(round(pt.x()), round(pt.y()))
+            self.assertEqual(color.alpha(), 255, pt)
+            self.assertLess(color.value(), 100, pt)    # LED apagado: quem acende é o app
+        self.check_fits(im, formula_wheel.RIM_CENTER, formula_wheel.RIM_EXTENT)
 
 
 if __name__ == "__main__":
