@@ -5,6 +5,7 @@ from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
 _PATHS = {
+    "home": '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-6h4v6"/>',
     "dashboard": '<path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-5"/><circle cx="12" cy="15" r="1.4"/><path d="M4 19h16"/>',
     "wheel": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.5 10.5h6M14.5 10.5h6M12 14.5V21"/>',
     "effects": '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
@@ -22,6 +23,8 @@ _PATHS = {
     "play": '<path d="M7 5l12 7-12 7z"/>',
     "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     "plug": '<path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>',
+    "buttons": '<rect x="3" y="7" width="18" height="10" rx="5"/><path d="M7 12h3M8.5 10.5v3"/><circle cx="14.5" cy="13" r="1"/><circle cx="17.5" cy="11" r="1"/>',
+    "leds": '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M5 6.5V5M12 6.5V5M19 6.5V5M5 19v-1.5M12 19v-1.5M19 19v-1.5"/>',
     "refresh": '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/>',
 }
 

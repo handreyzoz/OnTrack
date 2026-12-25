@@ -1,7 +1,7 @@
-"""OnTrack: configurador para volantes com OpenFFBoard.
+"""OnTrack: central dos seus equipamentos de sim racing.
 
-Uso: python main.py            (procura o volante pela USB)
-     python main.py --demo     (placa simulada, sem volante)
+Uso: python main.py            (procura os equipamentos pela USB)
+     python main.py --demo     (base simulada, sem volante)
 """
 
 import sys

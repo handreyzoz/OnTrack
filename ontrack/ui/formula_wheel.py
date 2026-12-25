@@ -53,7 +53,7 @@ def photo(path: str = PHOTO_PATH) -> QImage | None:
     return _images[path]
 
 
-def _photo_pixmap(path: str, scale: float, dpr: float) -> QPixmap:
+def photo_pixmap(path: str, scale: float, dpr: float) -> QPixmap:
     """A foto já reduzida para esta escala, com filtro suave. Assim cada quadro só gira
     uma imagem pronta, e o painel redesenha 25 vezes por segundo."""
     global _photo_cache
@@ -74,7 +74,7 @@ def draw_photo(p: QPainter, scale: float, dpr: float, angle: float, torque: floa
     tele = tele or {}
     p.save()
     p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-    p.drawPixmap(QPointF(-PHOTO_CENTER.x() * scale, -PHOTO_CENTER.y() * scale), _photo_pixmap(PHOTO_PATH, scale, dpr))
+    p.drawPixmap(QPointF(-PHOTO_CENTER.x() * scale, -PHOTO_CENTER.y() * scale), photo_pixmap(PHOTO_PATH, scale, dpr))
     p.scale(scale, scale)
     p.translate(-PHOTO_CENTER.x(), -PHOTO_CENTER.y())
 
@@ -108,7 +108,7 @@ def draw_rim(p: QPainter, scale: float, dpr: float, angle: float, torque: float,
     stopped = (tele or {}).get("estop") == 1
     p.save()
     p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-    p.drawPixmap(QPointF(-RIM_CENTER.x() * scale, -RIM_CENTER.y() * scale), _photo_pixmap(RIM_PATH, scale, dpr))
+    p.drawPixmap(QPointF(-RIM_CENTER.x() * scale, -RIM_CENTER.y() * scale), photo_pixmap(RIM_PATH, scale, dpr))
     p.scale(scale, scale)
     p.translate(-RIM_CENTER.x(), -RIM_CENTER.y())
 

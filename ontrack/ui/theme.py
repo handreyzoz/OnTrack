@@ -51,7 +51,7 @@ QMainWindow, #root {{ background: {BG}; }}
 QToolTip {{ background: {CARD_HI}; color: {TEXT}; border: 1px solid {BORDER_HI}; padding: 6px 8px; border-radius: 6px; }}
 
 #sidebar {{ background: {SIDEBAR}; border-right: 1px solid {BORDER}; }}
-#brandSub {{ color: {FAINT}; font-size: 11px; }}
+#line {{ background: {BORDER}; }}
 
 QPushButton#nav {{
     text-align: left; padding: 10px 14px; border: none; border-radius: 10px; background: transparent;
@@ -59,6 +59,23 @@ QPushButton#nav {{
 }}
 QPushButton#nav:hover {{ background: {CARD}; color: {TEXT}; }}
 QPushButton#nav:checked {{ background: {ACCENT_DIM}; color: #FFFFFF; }}
+
+QPushButton#device {{ text-align: left; border: none; border-radius: 10px; background: transparent; }}
+QPushButton#device:hover {{ background: {CARD}; }}
+QPushButton#device:checked {{ background: {ACCENT_DIM}; }}
+#deviceName {{ font-size: 13px; font-weight: 600; }}
+#deviceStatus {{ color: {MUTED}; font-size: 11px; }}
+
+QPushButton#tab {{
+    padding: 9px 14px; border: none; border-bottom: 2px solid transparent; border-radius: 0;
+    background: transparent; color: {MUTED}; font-size: 13px; font-weight: 600;
+}}
+QPushButton#tab:hover {{ color: {TEXT}; }}
+QPushButton#tab:checked {{ color: #FFFFFF; border-bottom: 2px solid {ACCENT}; }}
+
+#deviceCard {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 14px; }}
+#deviceCard:hover {{ border-color: {BORDER_HI}; }}
+#deviceTitle {{ font-size: 18px; font-weight: 700; }}
 
 #pageTitle {{ font-size: 24px; font-weight: 700; }}
 #pageSub {{ color: {MUTED}; font-size: 13px; }}
@@ -143,7 +160,6 @@ QDialog, QMessageBox, QInputDialog {{ background: {CARD}; }}
 QMessageBox QLabel {{ color: {TEXT}; }}
 
 #toast {{ background: {CARD_HI}; border: 1px solid {BORDER_HI}; border-radius: 10px; padding: 10px 16px; font-weight: 600; }}
-#connectBox {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 12px; }}
 #portCard {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 12px; }}
 #portCard:hover {{ border-color: {BORDER_HI}; }}
 """

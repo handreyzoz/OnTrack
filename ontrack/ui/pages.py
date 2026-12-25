@@ -8,9 +8,8 @@ from PySide6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QI
                                QVBoxLayout, QWidget)
 
 from .. import settings
-from ..board import CONNECTED, Board, list_ports
+from ..board import CONNECTED, Board
 from ..profiles import ProfileStore
-from ..rim import RimWatcher
 from . import icons, theme
 from .widgets import (LiveChart, SettingCard, StatTile, TorqueBar, WheelGauge, card, label, section)
 
@@ -60,7 +59,7 @@ class Page(QWidget):
 
 class DashboardPage(Page):
     title = "Painel"
-    subtitle = "Posição, torque e estado do volante em tempo real."
+    subtitle = "Posição, torque e estado da base em tempo real."
 
     def __init__(self, board: Board):
         super().__init__()
@@ -81,9 +80,6 @@ class DashboardPage(Page):
         wl.addLayout(head)
         self.gauge = WheelGauge()
         wl.addWidget(self.gauge, 1)
-        self.rim = RimWatcher(self)
-        self.rim.changed.connect(self.gauge.set_rim)
-        self.rim.refresh()
         self.center_btn = QPushButton("  Centralizar aqui")
         self.center_btn.setIcon(icons.icon("center", theme.TEXT, 16))
         self.center_btn.setToolTip("Define a posição atual do volante como o centro")
@@ -403,7 +399,7 @@ class ProfilesPage(Page):
 
 
 class ConnectPage(QWidget):
-    """Aparece quando não há volante conectado."""
+    """Aparece quando a base não está conectada."""
 
     connect_port = Signal(str)
     start_demo = Signal()
@@ -422,7 +418,7 @@ class ConnectPage(QWidget):
         art.setPixmap(icons.pixmap("wheel", theme.ACCENT, 72, 1.4))
         art.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(art)
-        t = label("Conecte o seu volante", "pageTitle")
+        t = label("Conecte a sua base", "pageTitle")
         t.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(t)
         s = label("Ligue a placa OpenFFBoard pela USB. Ela é encontrada sozinha; se aparecer mais de uma porta, escolha abaixo.",
@@ -455,12 +451,12 @@ class ConnectPage(QWidget):
         h.addStretch()
         outer.addLayout(h)
         outer.addStretch(2)
-        self._ports: list = []
+        self._shown: tuple | None = None
 
-    def set_ports(self, ports: list[tuple[str, str, bool]], busy: str | None = None):
-        if ports == self._ports and busy is None:
+    def set_ports(self, ports: list[tuple[str, str, bool]], busy: str = ""):
+        if (ports, busy) == self._shown:
             return
-        self._ports = ports
+        self._shown = (ports, busy)
         while self.ports_box.count():
             w = self.ports_box.takeAt(0).widget()
             if w:
