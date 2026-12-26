@@ -6,16 +6,17 @@
 </p>
 <p align="center">Central dos seus equipamentos de sim racing</p>
 
-O OnTrack é um app para Windows que reúne a base e os aros do simulador num lugar só.
+O OnTrack é um app para Windows que reúne a base, os aros e o iFlag do simulador num lugar só.
 Ligue um equipamento no USB e ele aparece sozinho, com foto, estado e telas próprias.
 
-![Início, com a base e os aros](docs/inicio.png)
+![Início, com a base, os aros e o iFlag](docs/inicio.png)
 
 | Equipamento | O que dá para fazer |
 |---|---|
 | **Base OpenFFBoard** (Direct Drive com TMC4671) | painel ao vivo, força, rotação, efeitos, filtros e perfis |
 | **Aro OnTrack** ([projeto próprio](firmware/aro-usb/README.md), com STM32) | botões ao vivo, LEDs e atualização do firmware |
 | **Pokornyi F499 e HYP-R** | reconhecimento e teste de botões, só leitura |
+| **iFlag OnTrack** ([projeto próprio](firmware/iflag/README.md), com STM32) | brilho, espera, posição da imagem, teste e atualização do firmware |
 
 ## Base OpenFFBoard
 O app não substitui o firmware da placa: conversa com ela pelo mesmo protocolo USB do configurador oficial,
@@ -57,13 +58,27 @@ Os ajustes ficam gravados no próprio aro.
 O app reconhece os dois e mostra os botões e eixos ao vivo, com os mesmos números do jogo.
 É só leitura: o OnTrack não grava nada neles nem mexe no firmware, e só lê o aro enquanto a tela de botões está aberta.
 
+## iFlag OnTrack
+Painel de LEDs 8x8 com as bandeiras, as marchas e o spotter do SimHub, feito com uma Blue Pill (STM32).
+As peças, as ligações, o firmware e o perfil do SimHub estão em [`firmware/iflag/`](firmware/iflag/README.md).
+
+- **LEDs**: brilho, teste e o que aparece com o SimHub fechado (arco-íris, cor fixa ou apagado).
+- **Posição**: gira e espelha a imagem, para o painel poder ser montado de qualquer lado.
+- **Firmware**: atualiza pelo próprio cabo USB, como o aro.
+
+As imagens são sempre do SimHub, que pode ficar aberto junto.
+
+| LEDs | Posição |
+|---|---|
+| ![LEDs do iFlag](docs/iflag-leds.png) | ![Posição da imagem no iFlag](docs/iflag-posicao.png) |
+
 ## Instalar
 Baixe o `OnTrack-Setup.exe` do último release, na página **Releases** do repositório, e execute.
 Depois disso, o botão **Atualizar app**, no pé da barra lateral, traz as versões novas.
 
 Feche o configurador oficial do OpenFFBoard antes de abrir este: só um programa pode usar a porta da placa por vez.
 
-Para ver o app sem ter os equipamentos, abra com `OnTrack.exe --demo`: a base e o aro OnTrack são simulados.
+Para ver o app sem ter os equipamentos, abra com `OnTrack.exe --demo`: a base, o aro e o iFlag OnTrack são simulados.
 
 ## Atualizações
 O botão **Atualizar app** consulta o último *release* do GitHub (sem login, então o repositório precisa ser público),

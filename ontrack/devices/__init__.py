@@ -1,7 +1,8 @@
 """Os equipamentos que o OnTrack conhece.
 
-Para acrescentar um aro que seja um controle de jogo comum, basta uma linha em GAMEPADS. Um que
-tenha ajustes precisa também de um Device próprio (como o rim.py) e da tela dele em ontrack/ui.
+Para acrescentar um aro que seja um controle de jogo comum, basta uma linha em GAMEPADS. Um feito com
+o firmware deste repositório precisa de uma linha em OWN, de um OnTrackDevice com os ajustes dele (como
+o rim.py e o iflag.py) e da tela em ontrack/ui.
 """
 
 from dataclasses import dataclass
@@ -19,16 +20,35 @@ class Known:
     usb_name: str = ""    # para quem usa um VID de todo mundo: o nome que ele diz no USB tem que ser este
 
 
+@dataclass(frozen=True)
+class OwnKnown(Known):
+    """Equipamento com o firmware deste repositório: tem o canal do OnTrack e atualiza pelo USB."""
+    noun: str = ""         # como as frases chamam ele, sempre no masculino: "o aro", "o iFlag"
+    update_pid: int = 0    # no modo de atualização, ele aparece no USB como outro aparelho
+    magic: bytes = b""     # a marca do firmware dele, no src/image.h: um não aceita o do outro
+
+    @property
+    def title(self) -> str:
+        """O `noun` no começo de uma frase."""
+        return self.noun.capitalize() if self.noun.islower() else self.noun
+
+    @property
+    def updating(self) -> Known:
+        """Ele no modo de atualização. Não é um equipamento a mais."""
+        return Known(f"{self.key}-atualizacao", self.name, self.kind, self.vid, self.update_pid)
+
+
 BASE = Known("base", "Base OpenFFBoard", "Base", *OFFICIAL_VID_PID)
-RIM = Known("aro", "Aro OnTrack", "Aro", 0xF055, 0xA520)    # firmware/aro-usb/PROTOCOLO.md
+
+# firmware/aro-usb/PROTOCOLO.md e firmware/iflag/PROTOCOLO.md
+RIM = OwnKnown("aro", "Aro OnTrack", "Aro", 0xF055, 0xA520, noun="aro", update_pid=0xA521, magic=b"OTA1")
+IFLAG = OwnKnown("iflag", "iFlag OnTrack", "Bandeiras", 0xF055, 0xA530, noun="iFlag", update_pid=0xA531, magic=b"OTF1")
+OWN = (RIM, IFLAG)
 
 # 0x0483 é da ST, a fabricante do chip, e aparece em muita placa caseira: por isso o nome também conta
 F499 = Known("f499", "Pokornyi F499", "Aro", 0x0483, 0xCB14, "PE F499")
 HYPR = Known("hypr", "Pokornyi HYP-R", "Aro", 0x0483, 0xCB10, "PE HYP-R")
 GAMEPADS = (F499, HYPR)                  # controles de jogo comuns: só reconhece e mostra os botões
 
-KNOWN = (BASE, RIM, *GAMEPADS)
-
-# O aro OnTrack no modo de atualização aparece no USB como outro aparelho. Não é um equipamento a mais
-RIM_UPDATE = Known("aro-atualizacao", "Aro OnTrack", "Aro", 0xF055, 0xA521)
-WATCHED = (*KNOWN, RIM_UPDATE)
+KNOWN = (BASE, RIM, *GAMEPADS, IFLAG)    # na ordem em que aparecem no app
+WATCHED = (*KNOWN, *(k.updating for k in OWN))

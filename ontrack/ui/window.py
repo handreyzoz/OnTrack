@@ -10,10 +10,11 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
 
 from .. import __version__, devices, updater
 from ..board import CONNECTED
+from ..devices.firmware_update import WRITING
 from ..devices.gamepad import GamepadDevice
+from ..devices.iflag import IFlagDevice
 from ..devices.openffboard import BaseDevice
 from ..devices.rim import RimDevice
-from ..devices.rim_update import WRITING
 from ..devices.usb import UsbWatcher
 from ..profiles import ProfileStore
 from ..updater import Release, Updater
@@ -21,6 +22,7 @@ from . import brand, icons, theme
 from .base_view import PROFILES, BaseActions, BaseView
 from .gamepad_view import GamepadView
 from .home import DeviceButton, HomePage
+from .iflag_view import IFlagView
 from .pages import scroll
 from .rim_view import RimView
 from .widgets import Toast, label, section
@@ -42,8 +44,10 @@ class MainWindow(QMainWindow):
         self.base = BaseDevice(self.prefs, self)
         self.board = self.base.board
         self.rim = RimDevice(self)
+        self.iflag = IFlagDevice(self)
+        self.own = [self.rim, self.iflag]        # os que têm o firmware deste repositório
         self.gamepads = [GamepadDevice(k, self) for k in devices.GAMEPADS]
-        self.devices = [self.base, self.rim, *self.gamepads]
+        self.devices = [self.base, self.rim, *self.gamepads, self.iflag]
         self.store = ProfileStore(os.path.join(data_dir(), "profiles.json"))
         self._updating = False
         self._waiting_save = False
@@ -78,7 +82,8 @@ class MainWindow(QMainWindow):
         self.base_view.disconnect_clicked.connect(self._disconnect)
         self.base_view.profile_applied.connect(self._on_profile_applied)
         self.rim_view = RimView(self.rim, self.prefs)
-        self.views = {self.base.known.key: self.base_view, self.rim.known.key: self.rim_view,
+        self.iflag_view = IFlagView(self.iflag, self.prefs)
+        self.views = {self.base.known.key: self.base_view, self.rim.known.key: self.rim_view, self.iflag.known.key: self.iflag_view,
                       **{g.known.key: GamepadView(g, self.prefs) for g in self.gamepads}}
         for view in self.views.values():
             view.page_changed.connect(self._refresh_titles)
@@ -212,8 +217,9 @@ class MainWindow(QMainWindow):
     # ---------- equipamentos ----------
 
     def _on_usb(self, key: str, present: bool):
-        if key == devices.RIM_UPDATE.key:
-            self.rim.set_waiting(present)
+        for d in self.own:
+            if d.known.updating.key == key:
+                d.set_waiting(present)
         for d in self.devices:
             if d.known.key == key:
                 d.set_present(present)
@@ -225,7 +231,8 @@ class MainWindow(QMainWindow):
             self.base.disconnect_base()
 
     def _on_state(self, state: str):
-        self.rim.set_demo(state == CONNECTED and self.board.demo)
+        for d in self.own:
+            d.set_demo(state == CONNECTED and self.board.demo)
         if state == CONNECTED and not self.board.demo:
             self.toast.show_message("Base conectada")
 
@@ -394,16 +401,17 @@ class MainWindow(QMainWindow):
         if self._waiting_save:  # já está fechando/desconectando e esperando a placa
             e.ignore()
             return
-        if self.rim.update.phase == WRITING:     # leva poucos segundos, e o aro ficaria sem firmware
-            self.toast.show_message("Espere o aro terminar de atualizar.")
-            e.ignore()
-            return
+        for d in self.own:
+            if d.update.phase == WRITING:        # leva poucos segundos, e ele ficaria sem firmware
+                self.toast.show_message(f"Espere o {d.known.noun} terminar de atualizar.")
+                e.ignore()
+                return
         if not self._updating and not self._confirm_unsaved("sair"):
             e.ignore()
             return
         self.prefs.setValue("geometry", self.saveGeometry())
         self.board.disconnect()
-        for d in (self.rim, *self.gamepads):
+        for d in (*self.own, *self.gamepads):
             d.close()
         super().closeEvent(e)
 

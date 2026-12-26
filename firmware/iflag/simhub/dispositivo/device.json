@@ -1,0 +1,113 @@
+{
+  "DescriptorUniqueId": "6b1f0a52-3c7e-4d0b-9a64-0f55a5300001",
+  "LastModified": "2026-12-25T00:00:00Z",
+  "SchemaVersion": 1,
+  "MinimumSimHubVersion": null,
+  "DeviceDescription": {
+    "BrandName": "OnTrack",
+    "ProductName": "iFlag",
+    "WebsiteUrl": null,
+    "ContactPageUrl": null,
+    "LegalPageURL": null
+  },
+  "LedsFeature": {
+    "IsIndividualLedsSectionEnabled": false,
+    "PhysicalLedsMappings": {
+      "ShowZeroBasedPhysicalIndices": false,
+      "Items": [
+        {
+          "SourceRole": 4,
+          "SourceIndex": 0,
+          "RepeatCount": 64,
+          "RepeatMode": 1
+        },
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ]
+    },
+    "Matrix8x8Section": {
+      "IsEnabled": true
+    },
+    "IsEnabled": true
+  },
+  "HardwareInterface": {
+    "HardwareInterface": {
+      "IsSerialNumberPickerEnabled": true,
+      "HIDUsagePage": "0xFF00",
+      "HIDUsage": "0x01",
+      "HIDReportId": "0x68",
+      "HIDFansReportId": "0x69",
+      "HIDMotorsReportId": "0x6A",
+      "EnableShutdownReport": true,
+      "EnableConnectReport": true,
+      "HIDReportSize": 64,
+      "DeviceDetection": {
+        "Vid": "0xF055",
+        "Pid": "0xA530"
+      },
+      "TypeName": "LedsStandardHIDProtocol"
+    }
+  },
+  "IsLocked": false
+}
