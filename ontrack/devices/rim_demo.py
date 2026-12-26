@@ -2,7 +2,7 @@
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
-INFO = {"fw": "2.6.2", "model": "formula", "name": "OnTrack Aro", "buttons": 12, "encoders": 2, "leds": 10}
+INFO = {"fw": "2.6.2", "model": "formula", "name": "OnTrack Aro", "buttons": 12, "encoders": 2, "leds": 10, "boot": 1}
 CONFIG = {"encms": 50, "debounce": 5, "bright": 30, "ledrev": 0, "idle": 1, "idler": 0, "idleg": 80, "idleb": 255,
           "idlebr": 50}
 PRESSES = (1, 0, 2, 0, 3, 4, 0, 5, 6, 0, 7, 0, 10, 0, 10, 0, 9, 0, 8, 0, 11, 0, 12, 0)   # número do botão, 0 = nenhum

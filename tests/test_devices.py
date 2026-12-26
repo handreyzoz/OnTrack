@@ -209,7 +209,7 @@ class FakeRim:
 def wait_for(ready, seconds=5) -> bool:
     end = time.monotonic() + seconds
     while time.monotonic() < end:
-        app.processEvents()
+        QCoreApplication.processEvents()
         if ready():
             return True
         time.sleep(0.005)

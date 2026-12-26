@@ -28,3 +28,7 @@ HYPR = Known("hypr", "Pokornyi HYP-R", "Aro", 0x0483, 0xCB10, "PE HYP-R")
 GAMEPADS = (F499, HYPR)                  # controles de jogo comuns: só reconhece e mostra os botões
 
 KNOWN = (BASE, RIM, *GAMEPADS)
+
+# O aro OnTrack no modo de atualização aparece no USB como outro aparelho. Não é um equipamento a mais
+RIM_UPDATE = Known("aro-atualizacao", "Aro OnTrack", "Aro", 0xF055, 0xA521)
+WATCHED = (*KNOWN, RIM_UPDATE)

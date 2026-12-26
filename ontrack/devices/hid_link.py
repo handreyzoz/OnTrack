@@ -10,6 +10,8 @@ from PySide6.QtCore import QObject, Qt, Signal
 
 RETRY_S = 1.0
 
+_opening = threading.Lock()      # a hidapi não aceita duas threads procurando aparelhos ao mesmo tempo
+
 _running: "weakref.WeakSet[HidLink]" = weakref.WeakSet()
 
 
@@ -23,14 +25,15 @@ def _stop_all():
 
 def open_channel(vid: int, pid: int, wanted):
     """O primeiro canal HID do aparelho aceito por `wanted(info)`, ou None se não houver ou não abrir."""
-    for info in hid.enumerate(vid, pid):
-        if wanted(info):
-            channel = hid.device()
-            try:
-                channel.open_path(info["path"])
-            except OSError:
-                return None
-            return channel
+    with _opening:
+        for info in hid.enumerate(vid, pid):
+            if wanted(info):
+                channel = hid.device()
+                try:
+                    channel.open_path(info["path"])
+                except OSError:
+                    return None
+                return channel
     return None
 
 

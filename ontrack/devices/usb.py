@@ -10,7 +10,7 @@ import uuid
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from . import KNOWN, Known
+from . import WATCHED, Known
 
 CHECK_MS = 1500
 
@@ -64,7 +64,7 @@ class UsbWatcher(QObject):
 
     changed = Signal(str, bool)      # Known.key, está no USB
 
-    def __init__(self, parent: QObject | None = None, known: tuple[Known, ...] = KNOWN, check=None):
+    def __init__(self, parent: QObject | None = None, known: tuple[Known, ...] = WATCHED, check=None):
         super().__init__(parent)
         self._known = known
         self._check = check or is_present

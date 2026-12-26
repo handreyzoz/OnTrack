@@ -92,6 +92,11 @@ class RimLink(hid_link.HidLink):
         with self._lock:
             self._lines.append('{"test":"leds"}')
 
+    def request_update(self):
+        """O aro grava os ajustes, sai do USB e volta no modo de atualização."""
+        with self._lock:
+            self._lines.append('{"update":1}')
+
     # ---------- na thread do aro ----------
 
     def _opened(self):
@@ -118,7 +123,7 @@ class RimLink(hid_link.HidLink):
 
     def _send_pending(self, channel) -> bool:
         with self._lock:
-            lines = self._lines + set_lines(self._sets)
+            lines = set_lines(self._sets) + self._lines      # os ajustes antes: um pedido pode reiniciar o aro
             self._lines, self._sets = [], {}
         for line in lines:
             if channel.write(report(line)) < 0:

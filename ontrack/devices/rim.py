@@ -14,7 +14,9 @@ from ..updater import parse_version
 from . import RIM
 from .device import BUSY, OFF, ON, Device
 from .rim_demo import DemoRimLink
+from .rim_firmware import UpdateLink
 from .rim_link import RimLink
+from .rim_update import IDLE as NOT_UPDATING, RimUpdate
 
 EDIT_HOLD_S = 0.6        # enquanto o controle está sendo arrastado, vale o que está na tela
 
@@ -26,13 +28,15 @@ def _param(cmd: str, label: str, help: str, low: int, high: int, default: int, u
 # Faixas e padrões do PROTOCOLO.md
 BRIGHT = _param("bright", "Brilho máximo", "Vale para tudo: RPM, espera e teste. O brilho escolhido no SimHub "
                 "vale em cima deste.", 0, 100, 30, "%")
-LEDREV = _param("ledrev", "Inverter a ordem", "Ligue se a barra encher da direita para a esquerda.", 0, 1, 0, kind=TOGGLE)
+LEDREV = _param("ledrev", "Inverter a ordem", "Ligue se a barra encher da direita para a esquerda.", 0, 1, 0, kind=TOGGLE,
+                in_profile=False)      # depende de como a barra foi montada
 IDLE = _param("idle", "Animação", "O que os LEDs mostram enquanto nenhum jogo manda cores.", 0, 3, 1, kind=CHOICE,
               choices=[("Apagado", 0), ("Arco-íris", 1), ("Cometa", 2), ("Cor fixa", 3)])
 IDLEBR = _param("idlebr", "Brilho da espera", "Em % do brilho máximo. Mexer no brilho do aro no SimHub muda este "
                 "também.", 0, 100, 50, "%", enabled_if=lambda v: v.get(IDLE.key) != 0)
 ENCMS = _param("encms", "Duração do toque do encoder", "Se o jogo perde cliques do encoder, aumente.", 10, 200, 50, " ms")
-DEBOUNCE = _param("debounce", "Filtro de trepidação", "Se um aperto conta duas vezes, aumente.", 1, 30, 5, " ms")
+DEBOUNCE = _param("debounce", "Filtro de trepidação", "Se um aperto conta duas vezes, aumente.", 1, 30, 5, " ms",
+                  in_profile=False)    # depende dos botões
 COLOR = tuple(_param(c, "Cor da espera", "", 0, 255, d) for c, d in (("idler", 0), ("idleg", 80), ("idleb", 255)))
 
 PARAMS = {p.cmd: p for p in (BRIGHT, LEDREV, IDLE, IDLEBR, ENCMS, DEBOUNCE, *COLOR)}
@@ -61,11 +65,12 @@ class RimDevice(Device):
     pressed_changed = Signal(int)         # bit 0 = botão 1
     simhub_changed = Signal(bool)         # o SimHub começou ou parou de mandar cores
 
-    def __init__(self, parent: QObject | None = None, link=RimLink):
+    def __init__(self, parent: QObject | None = None, link=RimLink, update_link=UpdateLink):
         super().__init__(RIM, parent)
         self._make_link = link
         self._link: RimLink | DemoRimLink | None = None
         self._demo_wanted = False
+        self._held = False
         self._edited: dict[str, float] = {}
         self.demo = False
         self.state = DISCONNECTED
@@ -74,6 +79,8 @@ class RimDevice(Device):
         self.info: dict = {}
         self.pressed = 0
         self.simhub = False
+        self.update = RimUpdate(self, update_link)
+        self.update.changed.connect(self.changed)
 
     # ---------- conexão ----------
 
@@ -88,21 +95,33 @@ class RimDevice(Device):
             self._demo_wanted = on
             self._choose_link()
 
+    def set_waiting(self, on: bool):
+        """O aro entrou ou saiu do modo de atualização."""
+        self.update.set_waiting(on)
+        self._choose_link()
+
+    def hold(self, on: bool):
+        """Durante a gravação de um firmware, o app não procura o aro."""
+        self._held = on
+        self._choose_link()
+
     def close(self):
-        self.present = self._demo_wanted = False
+        self.update.close()
+        self.present = self._demo_wanted = self._held = False
         self._choose_link()
 
     def _choose_link(self):
-        demo = self._demo_wanted and not self.present
+        real = self.present and not self._held
+        demo = self._demo_wanted and not (self.present or self._held or self.update.waiting)
         if self._link:
-            if self.demo == demo and (self.present or demo):
+            if self.demo == demo and (real or demo):
                 return
             old, self._link = self._link, None
             old.stop()
             old.deleteLater()
             self._forget()
         self.demo = demo
-        if self.present or demo:
+        if real or demo:
             self._link = DemoRimLink(self) if demo else self._make_link(self)
             self._link.message.connect(self._on_message)
             self._link.connection_changed.connect(self._on_connection)
@@ -189,6 +208,20 @@ class RimDevice(Device):
         if self._link:
             self._link.test_leds()
 
+    def request_update(self):
+        if self._link:
+            self._link.request_update()
+
+    def profile_values(self) -> dict[str, int]:
+        """Os ajustes de agora que entram num perfil, pelo nome que o aro usa."""
+        return {cmd: self.values[p.key] for cmd, p in PARAMS.items() if p.in_profile and p.key in self.values}
+
+    def apply(self, values: dict[str, int]):
+        for cmd, value in values.items():
+            p = PARAMS.get(cmd)
+            if p and p.in_profile and p.key in self.values:
+                self.set_value(p.key, max(p.min, min(p.max, value)))
+
     @property
     def buttons(self) -> list[str]:
         return button_names(self.info.get("buttons", 0), self.info.get("encoders", 0), self.info.get("fw", ""))
@@ -197,16 +230,27 @@ class RimDevice(Device):
 
     @property
     def level(self) -> str:
+        if self.update.waiting or self.update.phase != NOT_UPDATING:
+            return BUSY
         return {CONNECTED: ON, CONNECTING: BUSY}.get(self.state, OFF)
 
     @property
     def status(self) -> str:
+        if self.update.phase != NOT_UPDATING:
+            return f"Atualizando, {self.update.percent}%"
+        if self.update.waiting:
+            return "Esperando firmware"
         if self.state == CONNECTED:
             return "Demonstração" if self.demo else "Conectado"
         return "Conectando…" if self.state == CONNECTING else "Desconectado"
 
     @property
     def detail(self) -> str:
+        if self.update.phase != NOT_UPDATING:
+            return "Não tire o cabo dele"
+        if self.update.waiting:
+            return "Abra para terminar a atualização"
         if self.state == CONNECTED:
-            return "Aro simulado" if self.demo else f"Firmware {self.info.get('fw', '?')}"
+            new = f"  ·  {self.update.bundled.version} disponível" if self.update.newer else ""
+            return "Aro simulado" if self.demo else f"Firmware {self.info.get('fw', '?')}{new}"
         return "Está no USB, esperando ele responder" if self.state == CONNECTING else "Procurando no USB…"

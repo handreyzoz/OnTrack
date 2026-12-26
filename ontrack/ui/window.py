@@ -13,6 +13,7 @@ from ..board import CONNECTED
 from ..devices.gamepad import GamepadDevice
 from ..devices.openffboard import BaseDevice
 from ..devices.rim import RimDevice
+from ..devices.rim_update import WRITING
 from ..devices.usb import UsbWatcher
 from ..profiles import ProfileStore
 from ..updater import Release, Updater
@@ -73,7 +74,7 @@ class MainWindow(QMainWindow):
         self.home.opened.connect(self._show)
         self._home_scroll = scroll(self.home)
         self.screens.addWidget(self._home_scroll)
-        self.base_view = BaseView(self.base, self.store, self.prefs)
+        self.base_view = BaseView(self.base, self.rim, self.store, self.prefs)
         self.base_view.disconnect_clicked.connect(self._disconnect)
         self.base_view.profile_applied.connect(self._on_profile_applied)
         self.rim_view = RimView(self.rim, self.prefs)
@@ -211,6 +212,8 @@ class MainWindow(QMainWindow):
     # ---------- equipamentos ----------
 
     def _on_usb(self, key: str, present: bool):
+        if key == devices.RIM_UPDATE.key:
+            self.rim.set_waiting(present)
         for d in self.devices:
             if d.known.key == key:
                 d.set_present(present)
@@ -241,6 +244,8 @@ class MainWindow(QMainWindow):
         self.actions_bar.set_profile(name)
         if name and self.board.state == CONNECTED:
             self.toast.show_message(f"Perfil \"{name}\" aplicado. Grave na placa para manter ao desligar.")
+        elif name and self.rim.state == CONNECTED:       # o aro grava sozinho
+            self.toast.show_message(f"Perfil \"{name}\" aplicado no aro.")
 
     # ---------- ajustes não gravados ----------
 
@@ -387,6 +392,10 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         if self._waiting_save:  # já está fechando/desconectando e esperando a placa
+            e.ignore()
+            return
+        if self.rim.update.phase == WRITING:     # leva poucos segundos, e o aro ficaria sem firmware
+            self.toast.show_message("Espere o aro terminar de atualizar.")
             e.ignore()
             return
         if not self._updating and not self._confirm_unsaved("sair"):

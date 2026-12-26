@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
 from .. import settings
 from ..board import CONNECTED, DISCONNECTED, Board
 from ..devices.openffboard import BaseDevice
+from ..devices.rim import RimDevice
 from ..profiles import ProfileStore
 from . import icons, theme
 from .device_view import DeviceView
@@ -19,11 +20,11 @@ class BaseView(DeviceView):
     disconnect_clicked = Signal()
     profile_applied = Signal(str)
 
-    def __init__(self, device: BaseDevice, store: ProfileStore, prefs: QSettings):
+    def __init__(self, device: BaseDevice, rim: RimDevice, store: ProfileStore, prefs: QSettings):
         board = device.board
         self.connect_page = ConnectPage()
         self.dashboard = DashboardPage(board)
-        profiles = ProfilesPage(board, store)
+        profiles = ProfilesPage(board, rim, store)
         super().__init__(prefs, "page", self.connect_page, [
             ("Painel", "dashboard", self.dashboard),
             ("Força e rotação", "wheel", SettingsPage(

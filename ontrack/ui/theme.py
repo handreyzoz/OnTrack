@@ -159,6 +159,9 @@ QMenu::separator {{ height: 1px; background: {BORDER}; margin: 4px 8px; }}
 QDialog, QMessageBox, QInputDialog {{ background: {CARD}; }}
 QMessageBox QLabel {{ color: {TEXT}; }}
 
+#bar {{ background: {INPUT}; border: none; border-radius: 4px; }}
+#bar::chunk {{ background: {GREEN}; border-radius: 4px; }}
+
 #toast {{ background: {CARD_HI}; border: 1px solid {BORDER_HI}; border-radius: 10px; padding: 10px 16px; font-weight: 600; }}
 #portCard {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 12px; }}
 #portCard:hover {{ border-color: {BORDER_HI}; }}

@@ -9,7 +9,9 @@ from PySide6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QI
 
 from .. import settings
 from ..board import CONNECTED, Board
-from ..profiles import ProfileStore
+from ..devices import rim as rim_params
+from ..devices.rim import RimDevice
+from ..profiles import Profile, ProfileStore
 from . import icons, theme
 from .widgets import (LiveChart, SettingCard, StatTile, TorqueBar, WheelGauge, card, label, section)
 
@@ -206,8 +208,9 @@ class ProfileCard(QFrame):
     delete = Signal(str)
     export = Signal(str)
 
-    def __init__(self, name: str, values: dict, updated: str, active: bool):
+    def __init__(self, profile: Profile, active: bool):
         super().__init__()
+        name, values, rim = profile.name, profile.values, profile.rim
         self.setObjectName("card")
         self.setProperty("active", active)
         lay = QVBoxLayout(self)
@@ -235,22 +238,29 @@ class ProfileCard(QFrame):
         top.addWidget(more)
         lay.addLayout(top)
 
-        chips = QHBoxLayout()
-        chips.setSpacing(6)
-        for p, short in ((settings.POWER, "Força"), (settings.DEGREES, "Rotação"),
-                         (settings.FXRATIO, "Efeitos"), (settings.AXISDAMPER, "Amortecimento")):
-            if p.key in values:
-                chips.addWidget(label(f"{short} {p.text(values[p.key], {})}", "chip"))
-        chips.addStretch()
-        lay.addLayout(chips)
+        for texts in (
+                [f"{short} {p.text(values[p.key], {})}" for p, short in (
+                    (settings.POWER, "Força"), (settings.DEGREES, "Rotação"),
+                    (settings.FXRATIO, "Efeitos"), (settings.AXISDAMPER, "Amortecimento")) if p.key in values],
+                [f"{short} {p.text(rim[p.cmd], {}).lower()}" for p, short in (
+                    (rim_params.BRIGHT, "Aro: brilho"), (rim_params.IDLE, "Aro: espera")) if p.cmd in rim]):
+            if texts:
+                chips = QHBoxLayout()
+                chips.setSpacing(6)
+                for text in texts:
+                    chips.addWidget(label(text, "chip"))
+                chips.addStretch()
+                lay.addLayout(chips)
+        lay.addStretch()
 
         bottom = QHBoxLayout()
         when = ""
         try:
-            when = "Atualizado em " + datetime.fromisoformat(updated).strftime("%d/%m/%Y %H:%M")
+            when = "Atualizado em " + datetime.fromisoformat(profile.updated).strftime("%d/%m/%Y %H:%M")
         except ValueError:
             pass
-        bottom.addWidget(label(f"{len(values)} ajustes · {when}" if when else f"{len(values)} ajustes", "faint"))
+        count = f"{len(values) + len(rim)} ajustes"
+        bottom.addWidget(label(f"{count} · {when}" if when else count, "faint"))
         bottom.addStretch()
         btn = QPushButton("Aplicar")
         btn.setObjectName("primary" if not active else "")
@@ -263,13 +273,15 @@ class ProfileCard(QFrame):
 
 class ProfilesPage(Page):
     title = "Perfis"
-    subtitle = "Guarde os ajustes de cada jogo e troque com um clique."
+    subtitle = "Guarde os ajustes da base e do aro OnTrack para cada jogo e troque com um clique."
 
     profile_applied = Signal(str)
 
-    def __init__(self, board: Board, store: ProfileStore):
+    TWO_COLUMNS = 920        # largura a partir da qual cabem dois cartões lado a lado
+
+    def __init__(self, board: Board, rim: RimDevice, store: ProfileStore):
         super().__init__()
-        self.board, self.store = board, store
+        self.board, self.rim, self.store = board, rim, store
 
         actions = QHBoxLayout()
         actions.setSpacing(8)
@@ -305,12 +317,12 @@ class ProfilesPage(Page):
         self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setHorizontalSpacing(14)
         self.grid.setVerticalSpacing(14)
-        self.grid.setColumnStretch(0, 1)
-        self.grid.setColumnStretch(1, 1)
+        self._columns = 2
         self.body.addWidget(self.grid_host)
         self.body.addStretch()
 
         board.state_changed.connect(lambda _: self.rebuild())
+        rim.state_changed.connect(lambda _: self.rebuild())
         self.rebuild()
 
     def rebuild(self):
@@ -318,21 +330,38 @@ class ProfilesPage(Page):
             w = self.grid.takeAt(0).widget()
             if w:
                 w.deleteLater()
-        connected = self.board.state == CONNECTED
-        self.new_btn.setEnabled(connected)
+        self.cards: list[ProfileCard] = []
+        base, rim = self.board.state == CONNECTED, self.rim.state == CONNECTED
+        self.new_btn.setEnabled(base or rim)
         self.empty.setVisible(not self.store.profiles)
         for i, p in enumerate(self.store.profiles):
-            c = ProfileCard(p.name, p.values, p.updated, p.name == self.store.active)
-            c.apply_btn.setEnabled(connected)
+            c = ProfileCard(p, p.name == self.store.active)
+            c.apply_btn.setEnabled(bool(base and p.values or rim and p.rim))
             c.apply.connect(self._apply)
             c.overwrite.connect(self._overwrite)
             c.rename.connect(self._rename)
             c.delete.connect(self._delete)
             c.export.connect(self._export)
-            self.grid.addWidget(c, i // 2, i % 2)
+            self.cards.append(c)
+        self._place()
 
-    def _current_values(self) -> dict:
-        return {k: v for k, v in self.board.values.items() if k in settings.BY_KEY}
+    def _place(self):
+        for i, c in enumerate(self.cards):
+            self.grid.addWidget(c, i // self._columns, i % self._columns)
+        self.grid.setColumnStretch(0, 1)
+        self.grid.setColumnStretch(1, self._columns - 1)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        columns = 2 if self.width() >= self.TWO_COLUMNS else 1
+        if columns != self._columns:
+            self._columns = columns
+            self._place()
+
+    def _save(self, name: str):
+        """Guarda no perfil os ajustes de agora. Equipamento desligado não tem nenhum."""
+        base = {k: v for k, v in self.board.values.items() if k in settings.BY_KEY} if self.board.state == CONNECTED else {}
+        self.store.put(name, base, self.rim.profile_values() if self.rim.state == CONNECTED else {})
 
     def _ask_name(self, title: str, default: str = "") -> str | None:
         name, ok = QInputDialog.getText(self, title, "Nome do perfil (ex.: o jogo):", text=default)
@@ -346,7 +375,7 @@ class ProfilesPage(Page):
         if self.store.get(name) and QMessageBox.question(
                 self, "Perfil já existe", f"Já existe um perfil \"{name}\". Substituir?") != QMessageBox.StandardButton.Yes:
             return
-        self.store.put(name, self._current_values())
+        self._save(name)
         self.store.set_active(name)
         self.rebuild()
         self.profile_applied.emit(name)
@@ -355,15 +384,17 @@ class ProfilesPage(Page):
         p = self.store.get(name)
         if not p:
             return
-        self.board.apply(p.values)
+        if self.board.state == CONNECTED and p.values:
+            self.board.apply(p.values)
+        self.rim.apply(p.rim)
         self.store.set_active(name)
         self.rebuild()
         self.profile_applied.emit(name)
 
     def _overwrite(self, name: str):
-        if self.board.state != CONNECTED:
+        if CONNECTED not in (self.board.state, self.rim.state):
             return
-        self.store.put(name, self._current_values())
+        self._save(name)
         self.rebuild()
 
     def _rename(self, name: str):

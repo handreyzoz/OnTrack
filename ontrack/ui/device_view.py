@@ -30,10 +30,15 @@ class Offline(QWidget):
         device.changed.connect(self._refresh)
         self._refresh()
 
+    def texts(self) -> tuple[str, str]:
+        if self.device.present:
+            return "Conectando…", "Ele está no USB. Se demorar, tire e ponha o cabo."
+        return self._title, self._text
+
     def _refresh(self):
-        waiting = self.device.present
-        self.title_lbl.setText("Conectando…" if waiting else self._title)
-        self.text_lbl.setText("Ele está no USB. Se demorar, tire e ponha o cabo." if waiting else self._text)
+        title, text = self.texts()
+        self.title_lbl.setText(title)
+        self.text_lbl.setText(text)
 
 
 class DeviceView(QWidget):

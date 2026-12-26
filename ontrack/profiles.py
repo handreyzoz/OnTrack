@@ -6,6 +6,7 @@ import json
 import os
 
 from . import settings
+from .devices import rim
 
 VERSION = 1
 
@@ -15,9 +16,10 @@ class Profile:
     name: str
     values: dict[str, int] = field(default_factory=dict)
     updated: str = ""
+    rim: dict[str, int] = field(default_factory=dict)      # ajustes do aro OnTrack, pelo nome que ele usa
 
     def to_json(self) -> dict:
-        return {"name": self.name, "values": self.values, "updated": self.updated}
+        return {"name": self.name, "values": self.values, "aro": self.rim, "updated": self.updated}
 
     @staticmethod
     def from_json(d: dict) -> "Profile":
@@ -28,7 +30,20 @@ class Profile:
                     values[k] = int(v)
                 except (TypeError, ValueError):
                     pass
-        return Profile(str(d.get("name") or "Sem nome"), values, str(d.get("updated") or ""))
+        return Profile(str(d.get("name") or "Sem nome"), values, str(d.get("updated") or ""), _rim_values(d.get("aro")))
+
+
+def _rim_values(d) -> dict[str, int]:
+    """Só os ajustes do aro que entram em perfil, dentro da faixa de cada um."""
+    out = {}
+    for cmd, v in (d.items() if isinstance(d, dict) else ()):
+        p = rim.PARAMS.get(cmd)
+        if p and p.in_profile:
+            try:
+                out[cmd] = max(p.min, min(p.max, int(v)))
+            except (TypeError, ValueError):
+                pass
+    return out
 
 
 def now() -> str:
@@ -69,15 +84,18 @@ class ProfileStore:
             n += 1
         return name
 
-    def put(self, name: str, values: dict[str, int]) -> Profile:
-        """Cria ou sobrescreve um perfil com os valores dados."""
-        values = {k: int(v) for k, v in values.items() if k in settings.BY_KEY and settings.BY_KEY[k].in_profile}
+    def put(self, name: str, values: dict[str, int], rim_values: dict[str, int] | None = None) -> Profile:
+        """Cria ou sobrescreve um perfil. O que vier vazio é de um equipamento desligado: fica o que
+        o perfil já tinha dele."""
         p = self.get(name)
-        if p:
-            p.values, p.updated = values, now()
-        else:
-            p = Profile(name, values, now())
+        if not p:
+            p = Profile(name)
             self.profiles.append(p)
+        if values:
+            p.values = {k: int(v) for k, v in values.items() if k in settings.BY_KEY and settings.BY_KEY[k].in_profile}
+        if rim_values:
+            p.rim = _rim_values(rim_values)
+        p.updated = now()
         self.save()
         return p
 
@@ -114,7 +132,7 @@ class ProfileStore:
             [Profile.from_json(p) for p in data.get("profiles", []) if isinstance(p, dict)]
         added = []
         for p in incoming:
-            if not p.values:
+            if not p.values and not p.rim:
                 continue
             p.name = self.unique_name(p.name)
             p.updated = p.updated or now()
