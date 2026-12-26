@@ -27,6 +27,7 @@ _PATHS = {
     "motor": '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><circle cx="6" cy="6" r="0.6"/><circle cx="18" cy="6" r="0.6"/><circle cx="6" cy="18" r="0.6"/><circle cx="18" cy="18" r="0.6"/><path d="M12 6v1.4M12 16.6V18M6 12h1.4M16.6 12H18"/>',
     "buttons": '<rect x="3" y="7" width="18" height="10" rx="5"/><path d="M7 12h3M8.5 10.5v3"/><circle cx="14.5" cy="13" r="1"/><circle cx="17.5" cy="11" r="1"/>',
     "leds": '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M5 6.5V5M12 6.5V5M19 6.5V5M5 19v-1.5M12 19v-1.5M19 19v-1.5"/>',
+    "panel": '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M10 17V7.5h5M10 12h4"/>',
     "refresh": '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/>',
 }
 

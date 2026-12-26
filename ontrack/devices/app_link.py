@@ -1,6 +1,6 @@
-"""Conversa com o aro pelo canal do OnTrack (firmware/aro-usb/PROTOCOLO.md).
+"""Conversa com o aro e o iFlag pelo canal do OnTrack (firmware/aro-usb/PROTOCOLO.md).
 
-É o mesmo canal que a aba do SimHub usa: os dois podem ficar abertos juntos.
+É o mesmo canal que a aba do aro no SimHub usa: os dois podem ficar abertos juntos.
 """
 
 import json
@@ -9,7 +9,7 @@ import time
 
 from PySide6.QtCore import QObject
 
-from . import RIM, hid_link
+from . import OwnKnown, hid_link
 
 APP_PAGE = 0xFF01        # página de uso do canal do OnTrack
 REPORT_ID, REPORT_SIZE, CHUNK = 1, 64, 62
@@ -17,22 +17,22 @@ MAX_LINE = 1024
 
 READ_MS = 20             # quanto cada leitura espera; é também o atraso máximo de um envio
 SEND_PERIOD_S = 0.1      # arrastar um slider vira no máximo 10 mensagens por segundo
-SILENCE_S = 7.0          # o aro manda o estado a cada 5 s; passou disso, ele travou
+SILENCE_S = 7.0          # ele manda o estado a cada 5 s; passou disso, travou
 
 HELLO = ('{"get":"info"}', '{"get":"config"}', '{"get":"state"}')
 
 
-def open_channel():
-    """O canal do OnTrack no aro, ou None se ele não estiver no USB ou não abrir."""
-    return hid_link.open_channel(RIM.vid, RIM.pid, lambda info: info["usage_page"] == APP_PAGE)
+def open_channel(known: OwnKnown):
+    """O canal do OnTrack no equipamento, ou None se ele não estiver no USB ou não abrir."""
+    return hid_link.open_channel(known.vid, known.pid, lambda info: info["usage_page"] == APP_PAGE)
 
 
 def report(text: str) -> bytes:
-    """Uma linha num relatório. Tem que caber inteira: o aro junta o que chega de todos os programas,
+    """Uma linha num relatório. Tem que caber inteira: o firmware junta o que chega de todos os programas,
     e uma linha partida poderia se misturar com a da aba do SimHub."""
     data = text.encode() + b"\n"
     if len(data) > CHUNK:
-        raise ValueError(f"mensagem grande demais para o aro: {text}")
+        raise ValueError(f"mensagem grande demais: {text}")
     return (bytes([REPORT_ID, len(data)]) + data).ljust(REPORT_SIZE, b"\0")
 
 
@@ -68,15 +68,15 @@ class LineReader:
             try:
                 message = json.loads(line)
             except ValueError:
-                continue         # linha cortada: o aro já estava mandando quando o canal abriu
+                continue         # linha cortada: ele já estava mandando quando o canal abriu
             if isinstance(message, dict):
                 out.append(message)
         return out
 
 
-class RimLink(hid_link.HidLink):
-    def __init__(self, parent: QObject | None = None, opener=None):
-        super().__init__(parent, opener or open_channel)
+class AppLink(hid_link.HidLink):
+    def __init__(self, parent: QObject | None, opener):
+        super().__init__(parent, opener)
         self._lock = threading.Lock()
         self._sets: dict[str, int] = {}
         self._lines: list[str] = []
@@ -93,11 +93,11 @@ class RimLink(hid_link.HidLink):
             self._lines.append('{"test":"leds"}')
 
     def request_update(self):
-        """O aro grava os ajustes, sai do USB e volta no modo de atualização."""
+        """Ele grava os ajustes, sai do USB e volta no modo de atualização."""
         with self._lock:
             self._lines.append('{"update":1}')
 
-    # ---------- na thread do aro ----------
+    # ---------- na thread do equipamento ----------
 
     def _opened(self):
         with self._lock:
@@ -118,14 +118,14 @@ class RimLink(hid_link.HidLink):
                 for message in reader.feed(bytes(data)):
                     tell(message)
             elif now - heard > SILENCE_S:
-                raise OSError("o aro parou de responder")
+                raise OSError("parou de responder")
         self._send_pending(channel)        # o último ajuste, se o app fechou logo depois dele
 
     def _send_pending(self, channel) -> bool:
         with self._lock:
-            lines = set_lines(self._sets) + self._lines      # os ajustes antes: um pedido pode reiniciar o aro
+            lines = set_lines(self._sets) + self._lines      # os ajustes antes: um pedido pode reiniciar ele
             self._lines, self._sets = [], {}
         for line in lines:
             if channel.write(report(line)) < 0:
-                raise OSError("o aro não aceitou os dados")
+                raise OSError("não aceitou os dados")
         return bool(lines)

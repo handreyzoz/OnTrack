@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QApplication
 from ontrack import board, devices
 from ontrack.board import CONNECTED, CONNECTING, DISCONNECTED, Transport
 from ontrack.demo import DemoTransport
-from ontrack.devices import hid_link, rim, rim_link, usb
+from ontrack.devices import app_link, hid_link, rim, usb
 from ontrack.devices.device import BUSY, OFF, ON, Device
 from ontrack.devices.openffboard import BaseDevice
 
@@ -216,24 +216,24 @@ def wait_for(ready, seconds=5) -> bool:
     return False
 
 
-class RimMessagesTest(unittest.TestCase):
+class MessagesTest(unittest.TestCase):
     def test_every_message_fits_in_one_report(self):
         everything = {cmd: 255 for cmd in rim.PARAMS}
-        lines = rim_link.set_lines(everything)
+        lines = app_link.set_lines(everything)
         self.assertGreater(len(lines), 1)
         merged = {}
-        for line in (*lines, *rim_link.HELLO):
-            data = rim_link.report(line)
+        for line in (*lines, *app_link.HELLO):
+            data = app_link.report(line)
             self.assertEqual(len(data), 64)
             self.assertEqual(data[2:2 + data[1]], line.encode() + b"\n")
             merged.update(json.loads(line).get("set", {}))
         self.assertEqual(merged, everything)
-        self.assertEqual(rim_link.set_lines({}), [])
+        self.assertEqual(app_link.set_lines({}), [])
         with self.assertRaises(ValueError):
-            rim_link.report("x" * 62)
+            app_link.report("x" * 62)
 
     def test_joins_pieces_and_skips_what_is_not_a_message(self):
-        reader = rim_link.LineReader()
+        reader = app_link.LineReader()
         got = []
         for part in (b'btn":5}}\n{"state":{"b', b'tn":3}}\n[1]\n\n{"te', b'st":"ok"}\n'):
             got += reader.feed(bytes([1, len(part)]) + part.ljust(62, b"?"))
@@ -254,7 +254,7 @@ class RimDeviceTest(unittest.TestCase):
     def setUp(self):
         self.rim = FakeRim()
         self.opened = []
-        self.device = rim.RimDevice(link=lambda parent: rim_link.RimLink(parent, self.open))
+        self.device = rim.RimDevice(link=lambda parent: app_link.AppLink(parent, self.open))
         self.addCleanup(self.device.close)
         patch = mock.patch.object(hid_link, "RETRY_S", 0.02)
         patch.start()
@@ -328,7 +328,7 @@ class RimDeviceTest(unittest.TestCase):
         self.assertEqual(len(self.opened), 2)
 
     def test_rim_that_stops_answering_is_opened_again(self):
-        with mock.patch.object(rim_link, "SILENCE_S", 0.1):
+        with mock.patch.object(app_link, "SILENCE_S", 0.1):
             self.connect()
             self.assertTrue(wait_for(lambda: len(self.opened) >= 2))
 
@@ -367,11 +367,11 @@ WINDOW = textwrap.dedent("""
     QSettings().setValue("page", 2)                      # a 0.2.4 fechou na aba Efeitos
     app = QApplication([])
     from ontrack.board import CONNECTED
-    from ontrack.devices import openffboard, rim_link, usb
+    from ontrack.devices import app_link, openffboard, usb
     from tests.test_devices import FakeRim
     openffboard.list_ports = lambda: []                  # nunca a base ou o aro ligados neste PC
     usb.is_present = lambda *_: False
-    from ontrack.ui.rim_view import ColorCard
+    from ontrack.ui.leds_page import ColorCard
     from ontrack.ui.window import MainWindow
     win = MainWindow()
     win.show()
@@ -410,7 +410,7 @@ WINDOW = textwrap.dedent("""
     win.base_view.disconnect_btn.click()
     snap("end")
     fake = FakeRim(idle=3)
-    rim_link.open_channel = lambda: fake
+    app_link.open_channel = lambda known: fake
     win._on_usb("aro", True)
     out["gauge"] = win.base_view.dashboard.gauge.rim
     QTest.mouseClick(win.home.cards[1], Qt.MouseButton.LeftButton)

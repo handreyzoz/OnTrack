@@ -7,10 +7,12 @@ from PySide6.QtGui import QPainter, QPixmap
 
 from . import formula_wheel, icons, theme
 
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 PHOTOS = {                                # Known.key -> arquivo
     "aro": formula_wheel.RIM_PATH,
     "f499": formula_wheel.PHOTO_PATH,
-    "hypr": os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "hypr.png"),
+    "hypr": os.path.join(ASSETS, "hypr.png"),
+    "iflag": os.path.join(ASSETS, "iflag.png"),
 }
 ICONS = {"base": "motor"}
 

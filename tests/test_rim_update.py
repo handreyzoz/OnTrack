@@ -19,15 +19,15 @@ from PySide6.QtWidgets import QApplication
 
 from ontrack import devices, settings
 from ontrack.board import CONNECTED
-from ontrack.devices import hid_link, rim, rim_firmware, rim_link
+from ontrack.devices import firmware, hid_link, rim
+from ontrack.devices.app_link import AppLink
 from ontrack.devices.device import BUSY, ON
-from ontrack.devices.rim_firmware import Firmware, UpdateLink
-from ontrack.devices.rim_update import IDLE, RETURNING, WRITING, RimUpdate
+from ontrack.devices.firmware import Firmware, UpdateLink
+from ontrack.devices.firmware_update import IDLE, RETURNING, WRITING, FirmwareUpdate
 from ontrack.profiles import ProfileStore
 from tests.test_devices import FakeRim, wait_for
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CONFIG_H = os.path.join(ROOT, "firmware", "aro-usb", "src", "config.h")
 
 
 def setUpModule():
@@ -35,12 +35,12 @@ def setUpModule():
     app = QCoreApplication.instance() or QApplication([])
 
 
-def make_image(version="2.7.0", size=6000) -> bytes:
-    """Um firmware que o aro aceitaria, com o cabeçalho do src/image.h."""
+def make_image(version="2.7.0", size=6000, magic=devices.RIM.magic) -> bytes:
+    """Um firmware que o equipamento aceitaria, com o cabeçalho do src/image.h."""
     major, minor, patch = map(int, version.split("."))
     image = bytearray(i * 7 & 255 for i in range(size))
     struct.pack_into("<II", image, 0, 0x20005000, 0x08002901)
-    struct.pack_into("<II4sI", image, 0x1C, size, 0, b"OTA1", major << 16 | minor << 8 | patch)
+    struct.pack_into("<II4sI", image, 0x1C, size, 0, magic, major << 16 | minor << 8 | patch)
     struct.pack_into("<I", image, 0x20, zlib.crc32(image[:0x20] + image[0x24:]))
     return bytes(image)
 
@@ -106,10 +106,10 @@ class FakeUpdater:
         if not self.size or self.next != self.size:
             return 2
         self.size = 0
-        firmware = rim_firmware.parse(bytes(self.data))
-        if not firmware:
+        got = firmware.parse(bytes(self.data), self.usb.magic)
+        if not got:
             return 3
-        self.usb.rim.info["fw"], self.usb.intact, self.usb.written = firmware.version, True, firmware.image
+        self.usb.rim.info["fw"], self.usb.intact, self.usb.written = got.version, True, got.image
         return 0
 
     def _run(self, body) -> int:
@@ -122,10 +122,11 @@ class FakeUpdater:
 
 
 class FakeUsb:
-    """Um aro inteiro: o firmware normal, o modo de atualização e a passagem de um para o outro."""
+    """Um aro (ou iFlag) inteiro: o firmware normal, o modo de atualização e a passagem de um para o outro."""
 
-    def __init__(self, fw="2.6.1", boot=1):
-        self.rim = FakeRim(fw)
+    def __init__(self, fw="2.6.1", boot=1, make=FakeRim, magic=devices.RIM.magic):
+        self.make, self.magic = make, magic
+        self.rim = make(fw)
         if boot:
             self.rim.info["boot"] = boot
         self.updating = self.refuse = self.lose_next = self.stuck = False
@@ -140,7 +141,7 @@ class FakeUsb:
         if self.updating or self.stuck:
             return None
         if self.rim.unplugged:
-            self.rim, old = FakeRim(), self.rim
+            self.rim, old = self.make(), self.rim
             self.rim.info, self.rim.config = old.info, old.config
         write = self.rim.write
 
@@ -171,22 +172,26 @@ class FakeUsb:
 
 class FirmwareFileTest(unittest.TestCase):
     def test_bundled_firmware_is_whole_and_is_the_one_in_the_repository(self):
-        firmware = rim_firmware.read(rim_firmware.BUNDLED_PATH)
-        self.assertIsNotNone(firmware)
-        with open(CONFIG_H, encoding="utf-8") as f:
-            version = re.search(r'FW_VERSION "([\d.]+)"', f.read()).group(1)
-        self.assertEqual(firmware.version, version, "Compile o aro (pio run) e copie firmware/aro-usb/simhub/firmware/aro.bin "
-                                                    "para ontrack/ui/assets/aro-firmware.bin")
+        for known, folder, built in ((devices.RIM, "aro-usb", "simhub/firmware/aro.bin"),
+                                     (devices.IFLAG, "iflag", ".pio/build/bluepill/firmware.bin")):
+            bundled = firmware.read(firmware.bundled_path(known), known.magic)
+            self.assertIsNotNone(bundled, folder)
+            with open(os.path.join(ROOT, "firmware", folder, "src", "config.h"), encoding="utf-8") as f:
+                version = re.search(r'FW_VERSION "([\d.]+)"', f.read()).group(1)
+            self.assertEqual(bundled.version, version, f"Compile (pio run) e copie firmware/{folder}/{built} "
+                                                       f"para ontrack/ui/assets/{known.key}-firmware.bin")
 
     def test_refuses_what_is_not_a_whole_firmware(self):
         good = make_image("2.7.1")
-        self.assertEqual(rim_firmware.parse(good).version, "2.7.1")
+        self.assertEqual(firmware.parse(good, devices.RIM.magic).version, "2.7.1")
         flipped = bytearray(good)
         flipped[3000] ^= 1
         bootloader = good[:0x24] + b"OTB1" + good[0x28:]
         for bad in (b"", b"OTA1", bytes(flipped), good[:-4], good + b"\0" * 4, bootloader, bytes(5000)):
-            self.assertIsNone(rim_firmware.parse(bad))
-        self.assertIsNone(rim_firmware.read("nao-existe.bin"))
+            self.assertIsNone(firmware.parse(bad, devices.RIM.magic))
+        self.assertIsNone(firmware.read("nao-existe.bin", devices.RIM.magic))
+        for own, other in (devices.OWN, devices.OWN[::-1]):        # o firmware de um não serve no outro
+            self.assertIsNone(firmware.read(firmware.bundled_path(own), other.magic))
 
 
 class RimUpdateTest(unittest.TestCase):
@@ -198,7 +203,7 @@ class RimUpdateTest(unittest.TestCase):
     def connect(self, usb: FakeUsb, bundled="2.7.0"):
         self.usb = usb
         self.device = rim.RimDevice(
-            link=lambda parent: rim_link.RimLink(parent, usb.open_rim),
+            link=lambda parent: AppLink(parent, usb.open_rim),
             update_link=lambda firmware, parent: UpdateLink(firmware, parent, usb.open_updater))
         self.addCleanup(self.device.close)
         self.update = self.device.update
@@ -291,7 +296,7 @@ class RimUpdateTest(unittest.TestCase):
 
     def test_rim_that_never_shows_up_or_never_comes_back(self):
         self.connect(FakeUsb())
-        with mock.patch.object(RimUpdate, "QUIET_MS", 150), mock.patch.object(RimUpdate, "RETURN_MS", 150):
+        with mock.patch.object(FirmwareUpdate, "QUIET_MS", 150), mock.patch.object(FirmwareUpdate, "RETURN_MS", 150):
             with mock.patch.object(self.usb, "open_updater", lambda: None):
                 self.update._make_link = lambda firmware, parent: UpdateLink(firmware, parent, lambda: None)
                 self.update.start(self.update.bundled)
@@ -340,7 +345,7 @@ class RimProfileTest(unittest.TestCase):
 
     def test_applies_to_the_rim_and_leaves_its_assembly_alone(self):
         fake = FakeRim(ledrev=1, debounce=8)
-        device = rim.RimDevice(link=lambda parent: rim_link.RimLink(parent, lambda: fake))
+        device = rim.RimDevice(link=lambda parent: AppLink(parent, lambda: fake))
         self.addCleanup(device.close)
         device.apply({"bright": 10})                 # desligado: nada acontece
         device.set_present(True)
@@ -366,8 +371,8 @@ WINDOW = textwrap.dedent("""
     app = QApplication([])
     from ontrack import devices
     from ontrack.devices import hid_link, openffboard, rim, usb
-    from ontrack.devices.rim_firmware import Firmware, UpdateLink
-    from ontrack.devices.rim_link import RimLink
+    from ontrack.devices.app_link import AppLink
+    from ontrack.devices.firmware import Firmware, UpdateLink
     from tests.test_rim_update import FakeUsb, make_image
     openffboard.list_ports = lambda: []                  # sem tocar no que estiver ligado neste PC
     usb.is_present = lambda *_: False
@@ -377,7 +382,7 @@ WINDOW = textwrap.dedent("""
     window.data_dir = lambda folder=tempfile.mkdtemp(): folder
     win = window.MainWindow()
     fake = FakeUsb("2.6.1")
-    win.rim._make_link = lambda parent: RimLink(parent, fake.open_rim)
+    win.rim._make_link = lambda parent: AppLink(parent, fake.open_rim)
     win.rim.update._make_link = lambda firmware, parent: UpdateLink(firmware, parent, fake.open_updater)
     win.rim.update.bundled = Firmware(make_image("2.7.0", 8000), "2.7.0")
     fake.delay_s = 0.003
@@ -421,7 +426,7 @@ WINDOW = textwrap.dedent("""
 
     win._on_usb("aro", False)
     win.rim_view.go(0)
-    win._on_usb(devices.RIM_UPDATE.key, True)
+    win._on_usb(devices.RIM.updating.key, True)
     out["waiting"] = [win.rim_view.pages.currentIndex(), page.title_lbl.text(), page.update_btn.isVisible(), page.result_lbl.text(), win.home.cards[1].status_lbl.text()]
     win.rim_view.go(0)
     out["other_tab"] = win.rim_view.offline.title_lbl.text()
