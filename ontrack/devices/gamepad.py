@@ -1,7 +1,7 @@
 """Aro de outra marca que é um controle de jogo comum: reconhece e mostra os botões.
 
-Só leitura: o OnTrack nunca manda nada para ele. E só abre o aro enquanto a tela de botões está à
-vista; fora dela, apenas pergunta ao Windows se ele está no USB.
+Só leitura: o OnTrack nunca manda nada para ele. E só abre o aro enquanto alguém precisa dos botões (a
+tela deles, ou um atalho); fora isso, apenas pergunta ao Windows se ele está no USB.
 """
 
 import time
@@ -50,24 +50,24 @@ class GamepadDevice(Device):
         super().__init__(known, parent)
         self._make_link = link
         self._link: GamepadLink | None = None
-        self._watched = False
+        self._watchers: set[str] = set()
         self.layout: Layout | None = None      # None enquanto o aro não foi aberto
 
     def set_present(self, present: bool):
         super().set_present(present)
         self._choose_link()
 
-    def watch(self, on: bool):
-        """A tela de botões apareceu ou sumiu."""
-        self._watched = on
+    def watch(self, on: bool, who: str = "tela"):
+        """`who` passou a precisar dos botões, ou deixou de precisar."""
+        (self._watchers.add if on else self._watchers.discard)(who)
         self._choose_link()
 
     def close(self):
-        self._watched = False
+        self._watchers.clear()
         self._choose_link()
 
     def _choose_link(self):
-        wanted = self._watched and self.present
+        wanted = bool(self._watchers) and self.present
         if wanted == bool(self._link):
             return
         if wanted:

@@ -85,6 +85,7 @@ class Board(QObject):
     telemetry = Signal(dict)
     dirty_changed = Signal(bool)          # há mudanças não gravadas na placa
     saved = Signal(bool)                  # resposta da placa ao "Gravar na placa"
+    rotation_settled = Signal(int)        # a rotação pedida foi resolvida: a que ficou valendo
     message = Signal(str)
 
     SEND_INTERVAL_MS = 10
@@ -93,6 +94,7 @@ class Board(QObject):
     SLOW_POLL_MS = 500
     HANDSHAKE_TIMEOUT_MS = 2500
     SAVE_TIMEOUT_MS = 2000
+    ROTATION_TRIES = 25  # com o volante já dentro da rotação pedida, quantas leituras esperar por ela
     LATE_SAVE_S = 10  # resposta de gravação que chega até aqui depois do prazo ainda é da gravação vencida
 
     def __init__(self, parent=None):
@@ -110,6 +112,9 @@ class Board(QObject):
         self._callbacks: dict[tuple, list] = {}
         self._pending_set: dict[str, int] = {}
         self._tele: dict = {}
+        self._rotation_asked: int | None = None  # pedida, e a placa ainda não aplicou
+        self._rotation_now: int | None = None    # a que está valendo na placa
+        self._rotation_tries = 0
         self._changes = 0  # conta as mudanças, para saber se uma gravação cobriu todas
         self._late_saves = 0  # gravações vencidas cuja resposta ainda pode chegar
         self._late_until = 0.0
@@ -161,6 +166,7 @@ class Board(QObject):
         self.missing.clear()
         self.info.clear()
         self._tele.clear()
+        self._rotation_asked = self._rotation_now = None
         self._late_saves = 0
         self._set_dirty(False)
         self._set_state(DISCONNECTED)
@@ -277,6 +283,7 @@ class Board(QObject):
         pending, self._pending_set = self._pending_set, {}
         for key, value in pending.items():
             p = settings.BY_KEY[key]
+            self._note_rotation(key, value)
             self.send(p.cls, p.cmd, value, p.instance)
             self._write(protocol.build(p.cls, p.cmd, p.instance, GET))  # confirma o valor aceito
 
@@ -292,10 +299,34 @@ class Board(QObject):
             if p.key in values and p.key not in self.missing:
                 self.values[p.key] = int(values[p.key])
                 self.value_changed.emit(p.key, int(values[p.key]))
+                self._note_rotation(p.key, int(values[p.key]))
                 self.send(p.cls, p.cmd, int(values[p.key]), p.instance)
         self._changes += 1
         self._set_dirty(True)
         self.refresh()
+
+    # A placa só troca a rotação quando o volante está dentro da nova, para não bater no batente. Até lá
+    # ela responde a antiga, e a tela continua mostrando a pedida.
+
+    @property
+    def rotation_waiting(self) -> bool:
+        return self._rotation_asked is not None
+
+    def _note_rotation(self, key: str, value: int):
+        if key == settings.DEGREES.key:
+            self._rotation_asked, self._rotation_tries = value, 0
+
+    def _rotation_read(self, value: int) -> bool:
+        """Falso enquanto a resposta ainda é a rotação antiga."""
+        if self._rotation_asked is None:
+            return True
+        if value != self._rotation_asked:
+            inside = abs(self._tele.get("angle", 0.0)) < self._rotation_asked / 2 - 1
+            self._rotation_tries = self._rotation_tries + 1 if inside else 0
+            if self._rotation_tries < self.ROTATION_TRIES:
+                return False                     # depois disso, ela não aceitou: vale o que ela diz
+        self._rotation_asked = None
+        return True
 
     def save_to_flash(self):
         """Grava na memória da placa. `saved` avisa o resultado (falso também se ela não responder)."""
@@ -337,6 +368,8 @@ class Board(QObject):
     def _poll_fast(self):
         if self._out:  # não empilha leituras se a fila ainda não saiu
             return
+        if self.rotation_waiting:
+            self.refresh([settings.DEGREES])
         for cls, cmd in (("axis", "curpos"), ("axis", "curtorque"), ("tmc", "acttrq")):
             if f"{cls}.0.{cmd}" not in self.missing:
                 self._write(protocol.build(cls, cmd))
@@ -351,7 +384,7 @@ class Board(QObject):
         v = reply.value
         try:
             if reply.cmd == "curpos":
-                deg = self.values.get("axis.0.degrees", 900)
+                deg = self._rotation_now or self.values.get(settings.DEGREES.key, 900)
                 self._tele["angle"] = protocol.parse_int(v) / 32767 * deg / 2
             elif reply.cmd == "curtorque":
                 self._tele["torque"] = max(-1.0, min(1.0, protocol.parse_int(v) / 32767))
@@ -405,6 +438,8 @@ class Board(QObject):
             return  # resposta de gravação que ninguém espera mais: não é comando desconhecido
 
         if not reply.ok:
+            if key == settings.DEGREES.key:
+                self._rotation_asked = None
             if reply.type == GET and key not in self.missing:
                 self.missing.add(key)
                 self.unsupported.emit(key)
@@ -417,10 +452,18 @@ class Board(QObject):
                 value = protocol.parse_int(reply.value)
             except ValueError:
                 return
+            rotation = key == settings.DEGREES.key
+            if rotation:
+                self._rotation_now = value
             if key in self._pending_set:
                 return  # o usuário ainda está mexendo; a leitura chegou atrasada
+            settled = rotation and self.rotation_waiting
+            if rotation and not self._rotation_read(value):
+                return
             if self.values.get(key) != value or key not in self.values:
                 self.values[key] = value
                 self.value_changed.emit(key, value)
+            if settled:
+                self.rotation_settled.emit(value)
         else:
             self._telemetry(reply)

@@ -23,6 +23,7 @@ class DemoTransport(Transport):
         self.values.update(_EXTRA)
         self.values["axis.0.power"] = 14000
         self.values["axis.0.degrees"] = 900
+        self._next_degrees = 900
         self.estop = 0
         self.t0 = time.monotonic()
         self._queue: list[str] = []
@@ -35,6 +36,9 @@ class DemoTransport(Transport):
         self._timer.stop()
 
     def write(self, text: str):
+        # Como no firmware: a rotação pedida só vale na volta seguinte, e com o volante dentro dela
+        if abs(self._angle()) < self._next_degrees / 2:
+            self.values["axis.0.degrees"] = self._next_degrees
         for cmd in text.split(";"):
             if cmd:
                 reply = self._handle(cmd.strip())
@@ -55,6 +59,9 @@ class DemoTransport(Transport):
         if "=" in cmd:
             head, val = cmd.split("=", 1)
             key = head
+            if key == "axis.0.degrees":
+                self._next_degrees = int(val)
+                return f"[{cmd}|OK]\n"
             if key in self.values:
                 self.values[key] = int(val.split("?")[0])
                 return f"[{cmd}|OK]\n"

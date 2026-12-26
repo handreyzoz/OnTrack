@@ -28,6 +28,7 @@ mas mostra só o que importa no dia a dia.
 - **Força e rotação**: força máxima (em % e ampères), rotação com atalhos (360°, 540°, 900°, 1080°), força dos efeitos do jogo, curva de força, limite de velocidade, rigidez do batente e inverter direção.
 - **Efeitos**: mola sem jogo, amortecimento, atrito e inércia do volante, e o ganho de cada efeito do jogo.
 - **Filtros**: filtro da força constante, filtros dos efeitos condicionais (padrão ou personalizado) e filtro de torque do TMC4671.
+- **Atalhos no jogo**: troque a rotação (360°, 540°, 900°…) por um botão do aro ou uma tecla, sem sair do jogo. Um aviso aparece por cima dele com a rotação nova. O jogo precisa estar em janela sem borda.
 - **Perfis**: um por jogo, com os ajustes da base e do aro OnTrack, aplicados com um clique. Importa o `profiles.json` do configurador oficial.
 - **Gravar na placa** (Ctrl+S) e **Parar motor** sempre à mão no topo.
 
@@ -56,7 +57,7 @@ Os ajustes ficam gravados no próprio aro.
 
 ## Pokornyi F499 e HYP-R
 O app reconhece os dois e mostra os botões e eixos ao vivo, com os mesmos números do jogo.
-É só leitura: o OnTrack não grava nada neles nem mexe no firmware, e só lê o aro enquanto a tela de botões está aberta.
+É só leitura: o OnTrack não grava nada neles nem mexe no firmware, e só lê o aro enquanto a tela de botões está aberta ou se um botão dele for atalho.
 
 ## iFlag OnTrack
 Painel de LEDs 8x8 com as bandeiras, as marchas e o spotter do SimHub, feito com uma Blue Pill (STM32).

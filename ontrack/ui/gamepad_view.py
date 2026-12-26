@@ -124,7 +124,7 @@ class ButtonTestPage(Page):
         top.addWidget(box, 1)
         self.body.addLayout(top, 1)
         self.body.addWidget(label("Só leitura: o OnTrack não grava nada neste aro nem mexe no firmware dele. "
-                                  "Ele só é lido enquanto esta tela está aberta.", "faint", wrap=True))
+                                  "Ele só é lido enquanto esta tela está aberta ou se um botão dele for atalho.", "faint", wrap=True))
 
         device.layout_changed.connect(self._on_layout)
         device.state_read.connect(self._on_state)

@@ -10,11 +10,12 @@ import unittest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QCoreApplication, QEventLoop
+from PySide6.QtWidgets import QApplication
 
 from ontrack import updater
 from ontrack.updater import Release, Updater
 
-app = QCoreApplication.instance() or QCoreApplication([])
+app = QCoreApplication.instance() or QApplication([])
 
 INSTALLER = os.urandom(300_000)  # um "instalador" de mentira
 

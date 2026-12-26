@@ -4,12 +4,13 @@ import unittest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QCoreApplication, QEventLoop, QTimer
+from PySide6.QtWidgets import QApplication
 
 from ontrack import settings
 from ontrack.board import CONNECTED, Board
 from ontrack.demo import DemoTransport
 
-app = QCoreApplication.instance() or QCoreApplication([])
+app = QCoreApplication.instance() or QApplication([])
 
 
 def wait(ms: int):
