@@ -4,51 +4,81 @@
     <img alt="OnTrack" src="marca/logo/ontrack-logo-fundo-claro.svg" width="420">
   </picture>
 </p>
-<p align="center">Configurador para volantes OpenFFBoard</p>
+<p align="center">Central dos seus equipamentos de sim racing</p>
 
-Configurador bonito e direto ao ponto para volantes Direct Drive com **OpenFFBoard** (driver TMC4671).
-Ele não substitui o firmware: conversa com a placa pelo mesmo protocolo USB do configurador oficial,
+O OnTrack é um app para Windows que reúne a base e os aros do simulador num lugar só.
+Ligue um equipamento no USB e ele aparece sozinho, com foto, estado e telas próprias.
+
+![Início, com a base e os aros](docs/inicio.png)
+
+| Equipamento | O que dá para fazer |
+|---|---|
+| **Base OpenFFBoard** (Direct Drive com TMC4671) | painel ao vivo, força, rotação, efeitos, filtros e perfis |
+| **Aro OnTrack** ([projeto próprio](firmware/aro-usb/README.md), com STM32) | botões ao vivo, LEDs e atualização do firmware |
+| **Pokornyi F499 e HYP-R** | reconhecimento e teste de botões, só leitura |
+
+## Base OpenFFBoard
+O app não substitui o firmware da placa: conversa com ela pelo mesmo protocolo USB do configurador oficial,
 mas mostra só o que importa no dia a dia.
 
-![Painel](docs/painel.png)
+![Painel da base](docs/painel.png)
 
-## O que tem
-- **Painel ao vivo**: volante estilo fórmula que gira com o real (a tela mostra o ângulo, os LEDs de cima acendem com o torque e os das laterais na parada de emergência), torque, gráfico dos últimos segundos, corrente, temperatura, tensão e estado do FFB.
-- **Força e rotação**: força máxima (em % e ampères), rotação com atalhos (360°, 540°, 900°, 1080°), força dos efeitos do jogo, curva de força, limite de velocidade, rigidez do batente, inverter direção.
+- **Painel ao vivo**: o volante gira junto com o real e mostra o ângulo. Tem também torque, gráfico dos últimos segundos, corrente, temperatura, tensão e estado do force feedback. Com o aro OnTrack ligado, é a foto dele que gira.
+- **Força e rotação**: força máxima (em % e ampères), rotação com atalhos (360°, 540°, 900°, 1080°), força dos efeitos do jogo, curva de força, limite de velocidade, rigidez do batente e inverter direção.
 - **Efeitos**: mola sem jogo, amortecimento, atrito e inércia do volante, e o ganho de cada efeito do jogo.
 - **Filtros**: filtro da força constante, filtros dos efeitos condicionais (padrão ou personalizado) e filtro de torque do TMC4671.
-- **Perfis**: um por jogo, aplicados com um clique. Importa o `profiles.json` do configurador oficial.
+- **Perfis**: um por jogo, com os ajustes da base e do aro OnTrack, aplicados com um clique. Importa o `profiles.json` do configurador oficial.
 - **Gravar na placa** (Ctrl+S) e **Parar motor** sempre à mão no topo.
-- **Modo demonstração** para ver tudo sem o volante: `OnTrack.exe --demo`.
-- **Atualizar app** no rodapé da barra lateral: procura uma versão nova, baixa e instala sozinho.
 
 Clique no valor de qualquer ajuste para digitar um número exato. O ícone ↺ volta ao padrão do firmware.
-Os ajustes valem na hora; para continuarem depois de desligar a placa, use **Gravar na placa**.
+Os ajustes da base valem na hora; para continuarem depois de desligar a placa, use **Gravar na placa**.
 
 | Força e rotação | Perfis |
 |---|---|
-| ![Força](docs/forca.png) | ![Perfis](docs/perfis.png) |
+| ![Força e rotação](docs/forca.png) | ![Perfis](docs/perfis.png) |
 
-## Identidade visual
-Logo, ícone, cores, tela de início e animação ficam em [`marca/`](marca/README.md).
-Ao abrir, o app mostra a tela de início com a arte da versão enquanto carrega:
+## Aro OnTrack
+Aro com USB próprio, feito com uma Blue Pill (STM32): 2 borboletas, 4 botões, 2 encoders e 10 LEDs de RPM.
+As peças, as ligações e o firmware estão em [`firmware/aro-usb/`](firmware/aro-usb/README.md).
 
-![Tela de início](docs/inicio.png)
+![Botões do aro ao vivo](docs/aro-botoes.png)
+
+- **Botões**: cada um acende na foto quando é apertado, com o mesmo número que o jogo vê.
+- **LEDs**: brilho, ordem, teste e a animação que aparece quando não há jogo (arco-íris, cometa ou cor fixa). Durante o jogo, quem manda nas cores é o SimHub, que pode ficar aberto junto.
+- **Firmware**: o app avisa quando tem uma versão mais nova e grava com um clique, pelo próprio cabo USB. Se o cabo soltar no meio, é só ligar de novo e repetir.
+
+Os ajustes ficam gravados no próprio aro.
+
+| LEDs | Firmware |
+|---|---|
+| ![LEDs do aro](docs/aro-leds.png) | ![Firmware do aro](docs/aro-firmware.png) |
+
+## Pokornyi F499 e HYP-R
+O app reconhece os dois e mostra os botões e eixos ao vivo, com os mesmos números do jogo.
+É só leitura: o OnTrack não grava nada neles nem mexe no firmware, e só lê o aro enquanto a tela de botões está aberta.
 
 ## Instalar
 Baixe o `OnTrack-Setup.exe` do último release, na página **Releases** do repositório, e execute.
-Depois disso, o botão **Atualizar app** traz as versões novas.
+Depois disso, o botão **Atualizar app**, no pé da barra lateral, traz as versões novas.
 
-Feche o configurador oficial antes de abrir este: só um programa pode usar a porta da placa por vez.
+Feche o configurador oficial do OpenFFBoard antes de abrir este: só um programa pode usar a porta da placa por vez.
+
+Para ver o app sem ter os equipamentos, abra com `OnTrack.exe --demo`: a base e o aro OnTrack são simulados.
 
 ## Atualizações
 O botão **Atualizar app** consulta o último *release* do GitHub (sem login, então o repositório precisa ser público),
 compara com a versão instalada, baixa o `OnTrack-Setup.exe` anexado ao release, confere o arquivo e instala
 em modo silencioso. O app fecha antes e abre de novo sozinho quando a instalação termina.
 
-
 ## Compatibilidade
-Feito e conferido com o firmware OpenFFBoard **v1.17**, modo FFB Wheel e driver TMC4671.
-Opções que o firmware não conhecer aparecem como "não disponível" em vez de quebrar.
-Configurações de hardware (motor, encoder, PID, calibração) continuam no configurador oficial.
+- **Base**: feito e conferido com o firmware OpenFFBoard **v1.17**, modo FFB Wheel e driver TMC4671. Opções que o firmware não conhecer aparecem como "não disponível" em vez de quebrar. Configurações de hardware (motor, encoder, PID, calibração) continuam no configurador oficial.
+- **Aro OnTrack**: para atualizar pelo app, o aro precisa do firmware 2.6.0 ou mais novo. Com um mais antigo, grave uma vez com o ST-Link.
 
+## Identidade visual
+Logo, ícone, cores, tela de início e animação ficam em [`marca/`](marca/README.md).
+Ao abrir, o app mostra a tela de início com a arte da versão enquanto carrega:
+
+![Tela de início](docs/abertura.png)
+
+---
+Projeto pessoal e não comercial, sem ligação com o OpenFFBoard nem com a Pokornyi Engineering.

@@ -107,7 +107,8 @@ class Toggle(QAbstractButton):
 
 
 class SettingCard(QFrame):
-    """Um ajuste do volante: título, valor, explicação e controle."""
+    """Um ajuste do equipamento: título, valor, explicação e controle. `board` é o Board ou qualquer
+    equipamento com values, missing, info, state, set_value e os mesmos sinais (RimDevice)."""
 
     def __init__(self, param: settings.Param, board: Board, compact: bool = False):
         super().__init__()

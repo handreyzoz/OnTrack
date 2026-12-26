@@ -1,50 +1,50 @@
-"""Janela principal: barra lateral, topo com ações e as telas."""
+"""Janela principal: barra lateral com os equipamentos, topo com ações e as telas."""
 
 import html
 import os
 
 from PySide6.QtCore import QEventLoop, QObject, QSettings, QSize, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QMainWindow, QMessageBox,
                                QProgressDialog, QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
-from .. import __version__, settings, updater
-from ..board import CONNECTED, CONNECTING, DISCONNECTED, Board, list_ports
-from ..demo import DemoTransport
+from .. import __version__, devices, updater
+from ..board import CONNECTED
+from ..devices.gamepad import GamepadDevice
+from ..devices.openffboard import BaseDevice
+from ..devices.rim import RimDevice
+from ..devices.rim_update import WRITING
+from ..devices.usb import UsbWatcher
 from ..profiles import ProfileStore
 from ..updater import Release, Updater
 from . import brand, icons, theme
-from .pages import ConnectPage, DashboardPage, ProfilesPage, SettingsPage, scroll
-from .widgets import Toast, label
+from .base_view import PROFILES, BaseActions, BaseView
+from .gamepad_view import GamepadView
+from .home import DeviceButton, HomePage
+from .pages import scroll
+from .rim_view import RimView
+from .widgets import Toast, label, section
+
+HOME = "inicio"          # as outras telas têm o nome do equipamento (Known.key)
 
 
 def data_dir() -> str:
     return QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
 
 
-class StatusDot(QLabel):
-    def __init__(self):
-        super().__init__()
-        self.setFixedSize(10, 10)
-        self.set(theme.FAINT)
-
-    def set(self, color: str):
-        self.setStyleSheet(f"background: {color}; border-radius: 5px;")
-
-
 class MainWindow(QMainWindow):
-    SCAN_MS = 1500
-
     def __init__(self, demo: bool = False):
         super().__init__()
         self.setWindowTitle("OnTrack")
         self.resize(1240, 820)
         self.setMinimumSize(980, 640)
         self.prefs = QSettings()
-        self.board = Board(self)
+        self.base = BaseDevice(self.prefs, self)
+        self.board = self.base.board
+        self.rim = RimDevice(self)
+        self.gamepads = [GamepadDevice(k, self) for k in devices.GAMEPADS]
+        self.devices = [self.base, self.rim, *self.gamepads]
         self.store = ProfileStore(os.path.join(data_dir(), "profiles.json"))
-        self._busy_port: str | None = None
-        self._failed_ports: set[str] = set()
         self._updating = False
         self._waiting_save = False
         self._progress: QProgressDialog | None = None
@@ -66,58 +66,44 @@ class MainWindow(QMainWindow):
         main.setContentsMargins(0, 0, 0, 0)
         main.setSpacing(0)
         main.addWidget(self._build_topbar())
-        self.outer = QStackedWidget()
-        main.addWidget(self.outer, 1)
+        self.screens = QStackedWidget()
+        main.addWidget(self.screens, 1)
         h.addLayout(main, 1)
 
-        self.connect_page = ConnectPage()
-        self.connect_page.connect_port.connect(self._connect_port)
-        self.connect_page.start_demo.connect(self._start_demo)
-        self.outer.addWidget(self.connect_page)
-
-        self.pages = QStackedWidget()
-        self.outer.addWidget(self.pages)
-        self.page_list = [
-            DashboardPage(self.board),
-            SettingsPage(self.board, "Força e rotação", "Quanto o volante empurra e até onde ele gira.", [
-                ("Força", "", [settings.POWER, settings.FXRATIO, settings.EXPO, settings.MAXSPEED]),
-                ("Rotação e batente", "", [settings.DEGREES, settings.ESGAIN, settings.INVERT]),
-            ]),
-            SettingsPage(self.board, "Efeitos", "Sensação do volante: peso, atrito e o quanto cada efeito do jogo chega até você.", [
-                ("Efeitos do volante", "Sempre ativos, mesmo sem jogo. Somam com o que o jogo manda.", settings.WHEEL_FX),
-                ("Efeitos do jogo", "Ganho de cada tipo de efeito que o jogo envia.", settings.GAME_FX),
-            ]),
-            SettingsPage(self.board, "Filtros", "Suavizam a força para tirar ruído e vibração.", [
-                ("Força constante", "A força principal dos jogos de corrida (o \"peso\" do carro).", settings.CF_FILTER),
-                ("Efeitos condicionais", "Filtros do amortecimento, atrito e inércia.", settings.COND_FILTER),
-                ("Driver do motor", "", settings.TMC_FILTER),
-            ]),
-            ProfilesPage(self.board, self.store),
-        ]
-        for p in self.page_list:
-            self.pages.addWidget(scroll(p))
-        self.page_list[-1].profile_applied.connect(self._on_profile_applied)
+        self.home = HomePage(self.devices)
+        self.home.opened.connect(self._show)
+        self._home_scroll = scroll(self.home)
+        self.screens.addWidget(self._home_scroll)
+        self.base_view = BaseView(self.base, self.rim, self.store, self.prefs)
+        self.base_view.disconnect_clicked.connect(self._disconnect)
+        self.base_view.profile_applied.connect(self._on_profile_applied)
+        self.rim_view = RimView(self.rim, self.prefs)
+        self.views = {self.base.known.key: self.base_view, self.rim.known.key: self.rim_view,
+                      **{g.known.key: GamepadView(g, self.prefs) for g in self.gamepads}}
+        for view in self.views.values():
+            view.page_changed.connect(self._refresh_titles)
+            self.screens.addWidget(view)
 
         self.toast = Toast(root)
 
         self.board.state_changed.connect(self._on_state)
-        self.board.dirty_changed.connect(self._on_dirty)
         self.board.saved.connect(self._on_saved)
-        self.board.telemetry.connect(self._on_tele)
         self.board.message.connect(lambda m: self.toast.show_message(m, 5000))
 
         save = QAction(self, shortcut=QKeySequence.StandardKey.Save, triggered=self._save)
         self.addAction(save)
 
-        self._scan_timer = QTimer(self, interval=self.SCAN_MS, timeout=self._scan)
-        self._go(int(self.prefs.value("page", 0)))
         geo = self.prefs.value("geometry")
         if geo is not None:
             self.restoreGeometry(geo)
-        self._on_state(DISCONNECTED)
-        self._on_profile_applied(self.store.active or "")
+        self.actions_bar.set_profile(self.store.active or "")
+        self._show(HOME)
+        self.usb = UsbWatcher(self)
+        self.usb.changed.connect(self._on_usb)
+        self.usb.refresh()
+        self.base.start()
         if demo:
-            QTimer.singleShot(0, self._start_demo)
+            QTimer.singleShot(0, self.base.start_demo)
 
     # ---------- montagem ----------
 
@@ -133,44 +119,33 @@ class MainWindow(QMainWindow):
         names.setContentsMargins(8, 0, 0, 0)
         names.setSpacing(6)
         names.addWidget(brand.SvgLogo(brand.LOGO_SVG, 180))
-        names.addWidget(label("para OpenFFBoard", "brandSub"))
         lay.addLayout(names)
         lay.addSpacing(26)
 
         self.nav = QButtonGroup(self)
-        for i, (text, ic) in enumerate([("Painel", "dashboard"), ("Força e rotação", "wheel"),
-                                        ("Efeitos", "effects"), ("Filtros", "filter"), ("Perfis", "profiles")]):
-            b = QPushButton("   " + text)
-            b.setObjectName("nav")
-            b.setCheckable(True)
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setIcon(icons.icon(ic, theme.MUTED, 18, active=theme.ACCENT_HI))
-            b.setIconSize(QSize(18, 18))
-            self.nav.addButton(b, i)
-            lay.addWidget(b)
-        self.nav.idClicked.connect(self._go)
+        self.nav_buttons: dict[str, QPushButton] = {}
+        home = QPushButton("   Início")
+        home.setObjectName("nav")
+        home.setCheckable(True)
+        home.setCursor(Qt.CursorShape.PointingHandCursor)
+        home.setIcon(icons.icon("home", theme.MUTED, 18, active=theme.ACCENT_HI))
+        home.setIconSize(QSize(18, 18))
+        self._add_nav(lay, HOME, home)
+        lay.addSpacing(10)
+        line = QFrame()
+        line.setObjectName("line")
+        line.setFixedHeight(1)
+        lay.addWidget(line)
+        lay.addSpacing(12)
+        names = QHBoxLayout()
+        names.setContentsMargins(8, 0, 0, 0)
+        names.addWidget(section("Equipamentos"))
+        lay.addLayout(names)
+        lay.addSpacing(4)
+        for d in self.devices:
+            self._add_nav(lay, d.known.key, DeviceButton(d))
         lay.addStretch()
 
-        box = QWidget()
-        box.setObjectName("connectBox")
-        bl = QVBoxLayout(box)
-        bl.setContentsMargins(14, 12, 14, 12)
-        bl.setSpacing(4)
-        row = QHBoxLayout()
-        row.setSpacing(8)
-        self.dot = StatusDot()
-        row.addWidget(self.dot)
-        self.conn_lbl = label("Desconectado", "cardTitle")
-        row.addWidget(self.conn_lbl, 1)
-        bl.addLayout(row)
-        self.conn_sub = label("", "faint")
-        bl.addWidget(self.conn_sub)
-        self.disconnect_btn = QPushButton("Desconectar")
-        self.disconnect_btn.setObjectName("ghost")
-        self.disconnect_btn.clicked.connect(self._disconnect)
-        bl.addWidget(self.disconnect_btn)
-        lay.addWidget(box)
-        lay.addSpacing(6)
         foot = QHBoxLayout()
         foot.setContentsMargins(8, 0, 0, 0)
         foot.addWidget(label(f"v{__version__}", "faint"))
@@ -187,6 +162,12 @@ class MainWindow(QMainWindow):
         self._update_idle()
         return side
 
+    def _add_nav(self, lay: QVBoxLayout, key: str, button: QPushButton):
+        self.nav.addButton(button)
+        self.nav_buttons[key] = button
+        button.clicked.connect(lambda: self._show(key))
+        lay.addWidget(button)
+
     def _build_topbar(self) -> QWidget:
         bar = QWidget()
         lay = QHBoxLayout(bar)
@@ -195,133 +176,58 @@ class MainWindow(QMainWindow):
         titles = QVBoxLayout()
         titles.setSpacing(2)
         self.title_lbl = label("", "pageTitle")
-        self.sub_lbl = label("", "pageSub")
+        self.sub_lbl = label("", "pageSub", wrap=True)   # quebra a linha em vez de espremer os botões do lado
         titles.addWidget(self.title_lbl)
         titles.addWidget(self.sub_lbl)
         lay.addLayout(titles, 1)
 
-        self.profile_lbl = label("", "chip")
-        self.profile_lbl.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.profile_lbl.mousePressEvent = lambda e: self._go(4)
-        lay.addWidget(self.profile_lbl, 0, Qt.AlignmentFlag.AlignVCenter)
-
-        self.save_btn = QPushButton("  Gravar na placa")
-        self.save_btn.setIcon(icons.icon("save", theme.TEXT, 16))
-        self.save_btn.setToolTip("Grava os ajustes na memória da placa para valerem depois de desligar (Ctrl+S)")
-        self.save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.save_btn.clicked.connect(self._save)
-        lay.addWidget(self.save_btn)
-
-        self.estop_btn = QPushButton("  Parar motor")
-        self.estop_btn.setObjectName("estop")
-        self.estop_btn.setCheckable(True)
-        self.estop_btn.setIcon(icons.icon("stop", theme.RED, 16, active="#FFFFFF"))
-        self.estop_btn.setToolTip("Parada de emergência: corta a força do motor na hora")
-        self.estop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.estop_btn.clicked.connect(self._estop)
-        lay.addWidget(self.estop_btn)
+        self.actions_bar = BaseActions(self.board)
+        lay.addWidget(self.actions_bar)
+        self.actions_bar.setVisible(False)   # depois de entrar no topo: solta, ela abriria uma janela
+        self.actions_bar.save_clicked.connect(self._save)
+        self.actions_bar.profile_clicked.connect(self._open_profiles)
         return bar
 
     # ---------- navegação ----------
 
-    def _go(self, i: int):
-        i = max(0, min(i, len(self.page_list) - 1))
-        self.nav.button(i).setChecked(True)
-        self.pages.setCurrentIndex(i)
-        page = self.page_list[i]
-        self.title_lbl.setText(page.title)
-        self.sub_lbl.setText(page.subtitle)
-        self.prefs.setValue("page", i)
-        if self.board.state != CONNECTED and i != 4:
-            self.outer.setCurrentWidget(self.connect_page)
+    def _show(self, key: str):
+        self.screen = key
+        self.nav_buttons[key].setChecked(True)
+        self.screens.setCurrentWidget(self._home_scroll if key == HOME else self.views[key])
+        self._refresh_titles()
+
+    def _refresh_titles(self):
+        if self.screen == HOME:
+            title, sub = self.home.title, self.home.subtitle
         else:
-            self.outer.setCurrentWidget(self.pages)
+            view = self.views[self.screen]
+            title, sub = view.device.known.name, view.subtitle
+        self.title_lbl.setText(title)
+        self.sub_lbl.setText(sub)
 
-    # ---------- conexão ----------
+    def _open_profiles(self):
+        self.base_view.go(PROFILES)
+        self._show(self.base.known.key)
 
-    def _scan(self):
-        if self.board.state != DISCONNECTED:
-            return
-        ports = list_ports()
-        self.connect_page.set_ports(ports)
-        names = {p[0] for p in ports}
-        self._failed_ports &= names  # porta que sumiu e voltou pode ser tentada de novo
-        official = [p[0] for p in ports if p[2] and p[0] not in self._failed_ports]
-        last = self.prefs.value("port")
-        if official:
-            self._connect_port(last if last in official else official[0])
+    # ---------- equipamentos ----------
 
-    def _connect_port(self, name: str):
-        self._busy_port = name
-        self.connect_page.set_ports(list_ports(), busy=name)
-        self.board.connect_port(name)
-        if self.board.state == DISCONNECTED:
-            self._failed_ports.add(name)
-
-    def _start_demo(self):
-        self._busy_port = None
-        self.board.connect_transport(DemoTransport(), demo=True)
+    def _on_usb(self, key: str, present: bool):
+        if key == devices.RIM_UPDATE.key:
+            self.rim.set_waiting(present)
+        for d in self.devices:
+            if d.known.key == key:
+                d.set_present(present)
+        if key == self.rim.known.key:        # o Painel da base mostra o aro que está nela
+            self.base_view.dashboard.gauge.set_rim(present)
 
     def _disconnect(self):
-        if not self._confirm_unsaved("desconectar"):
-            return
-        if self._busy_port:
-            self._failed_ports.add(self._busy_port)  # não reconecta sozinho logo em seguida
-        self.board.disconnect()
+        if self._confirm_unsaved("desconectar"):
+            self.base.disconnect_base()
 
     def _on_state(self, state: str):
-        connected = state == CONNECTED
-        if state == CONNECTED:
-            self.dot.set(theme.GREEN)
-            if self.board.demo:
-                self.conn_lbl.setText("Demonstração")
-                self.conn_sub.setText("Placa simulada")
-            else:
-                self.conn_lbl.setText("Conectado")
-                self.prefs.setValue("port", self._busy_port)
-                self._failed_ports.discard(self._busy_port)
-                self.conn_sub.setText(f"{self._busy_port}  ·  firmware {self.board.info.get('swver', '?')}")
-                self.toast.show_message("Volante conectado")
-            self._scan_timer.stop()
-        elif state == CONNECTING:
-            self.dot.set(theme.YELLOW)
-            self.conn_lbl.setText("Conectando…")
-            self.conn_sub.setText(self._busy_port or "")
-        else:
-            self.dot.set(theme.RED)
-            self.conn_lbl.setText("Desconectado")
-            self.conn_sub.setText("Procurando o volante…")
-            if self._busy_port:
-                self._failed_ports.add(self._busy_port)
-            self._busy_port = None
-            self.connect_page.set_ports(list_ports())
-            self._scan_timer.start()
-        self.disconnect_btn.setVisible(state != DISCONNECTED)
-        self.save_btn.setEnabled(connected)
-        self.estop_btn.setEnabled(connected)
-        self.estop_btn.setIcon(icons.icon("stop", theme.RED if connected else theme.FAINT, 16, active="#FFFFFF"))
-        if not connected:
-            self.estop_btn.setChecked(False)
-            self._on_dirty(False)
-        self._go(self.pages.currentIndex())
-
-    def _on_tele(self, t: dict):
-        stopped = t.get("estop") == 1
-        if stopped != self.estop_btn.isChecked():
-            self.estop_btn.setChecked(stopped)
-        self.estop_btn.setText("  Motor parado · liberar" if stopped else "  Parar motor")
-
-    def _estop(self):
-        on = self.estop_btn.isChecked()
-        self.board.set_estop(on)
-        self.estop_btn.setText("  Motor parado · liberar" if on else "  Parar motor")
-
-    def _on_dirty(self, dirty: bool):
-        self.save_btn.setObjectName("primary" if dirty else "")
-        self.save_btn.setIcon(icons.icon("save", "#FFFFFF" if dirty else theme.TEXT, 16))
-        self.save_btn.setText("  Gravar na placa •" if dirty else "  Gravar na placa")
-        self.save_btn.style().unpolish(self.save_btn)
-        self.save_btn.style().polish(self.save_btn)
+        self.rim.set_demo(state == CONNECTED and self.board.demo)
+        if state == CONNECTED and not self.board.demo:
+            self.toast.show_message("Base conectada")
 
     def _save(self):
         if self.board.state != CONNECTED:
@@ -331,14 +237,15 @@ class MainWindow(QMainWindow):
     def _on_saved(self, ok: bool):
         if ok:
             self.toast.show_message("Ajustes gravados na placa")
-        else:
-            if not self._waiting_save:  # ao fechar/desconectar, quem avisa é a caixa de mensagem
-                self.toast.show_message("A placa não confirmou a gravação. Tente de novo.", 5000)
+        elif not self._waiting_save:  # ao fechar/desconectar, quem avisa é a caixa de mensagem
+            self.toast.show_message("A placa não confirmou a gravação. Tente de novo.", 5000)
 
     def _on_profile_applied(self, name: str):
-        self.profile_lbl.setText(f"Perfil: {name}" if name else "Sem perfil")
-        if name and self.board.state == CONNECTED and self.sender() is not None:
+        self.actions_bar.set_profile(name)
+        if name and self.board.state == CONNECTED:
             self.toast.show_message(f"Perfil \"{name}\" aplicado. Grave na placa para manter ao desligar.")
+        elif name and self.rim.state == CONNECTED:       # o aro grava sozinho
+            self.toast.show_message(f"Perfil \"{name}\" aplicado no aro.")
 
     # ---------- ajustes não gravados ----------
 
@@ -487,11 +394,17 @@ class MainWindow(QMainWindow):
         if self._waiting_save:  # já está fechando/desconectando e esperando a placa
             e.ignore()
             return
+        if self.rim.update.phase == WRITING:     # leva poucos segundos, e o aro ficaria sem firmware
+            self.toast.show_message("Espere o aro terminar de atualizar.")
+            e.ignore()
+            return
         if not self._updating and not self._confirm_unsaved("sair"):
             e.ignore()
             return
         self.prefs.setValue("geometry", self.saveGeometry())
         self.board.disconnect()
+        for d in (self.rim, *self.gamepads):
+            d.close()
         super().closeEvent(e)
 
     def resizeEvent(self, e):

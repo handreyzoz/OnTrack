@@ -39,7 +39,7 @@ MUTED = "#8C95A8"
 RED = "#E10600"
 WHITE = "#FFFFFF"
 
-SUBTITLE = "Configurador para volantes OpenFFBoard"
+SUBTITLE = "Central dos seus equipamentos de sim racing"
 LEGAL_LINES = ("© 2026 OnTrack. Todos os direitos reservados.",
                "Avisos legais e mais detalhes na tela Sobre.")
 
