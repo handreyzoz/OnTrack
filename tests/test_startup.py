@@ -20,7 +20,7 @@ CHILD = textwrap.dedent("""
     app = QApplication([])
     from ontrack.devices import openffboard, usb
     openffboard.list_ports = lambda: []                  # sem tocar na base ou no aro ligados neste PC
-    usb.is_present = lambda vid, pid: False
+    usb.is_present = lambda *_: False
     from ontrack.ui.window import MainWindow
 
     class Windows(QObject):
@@ -66,7 +66,7 @@ APP = textwrap.dedent("""
     QTimer.singleShot(8000, app.quit)  # limite, caso a janela principal nunca apareça
     from ontrack.devices import openffboard, usb
     openffboard.list_ports = lambda: []                  # sem tocar na base ou no aro ligados neste PC
-    usb.is_present = lambda vid, pid: False
+    usb.is_present = lambda *_: False
     import main
     try:
         main.main()

@@ -3,8 +3,37 @@
 from PySide6.QtCore import QSettings, QSize, Qt, Signal
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 
+from ..devices.device import Device
 from . import icons, theme
 from .pages import Page, scroll
+from .widgets import label
+
+
+class Offline(QWidget):
+    """Aparece enquanto o equipamento não está ligado, ou ainda não respondeu."""
+
+    def __init__(self, device: Device, title: str, text: str):
+        super().__init__()
+        self.device, self._title, self._text = device, title, text
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(32, 32, 32, 32)
+        lay.setSpacing(10)
+        lay.addStretch(1)
+        art = label()
+        art.setPixmap(icons.pixmap("usb", theme.ACCENT, 64, 1.4))
+        self.title_lbl = label("", "pageTitle")
+        self.text_lbl = label("", "pageSub", wrap=True)
+        for w in (art, self.title_lbl, self.text_lbl):
+            w.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lay.addWidget(w)
+        lay.addStretch(2)
+        device.changed.connect(self._refresh)
+        self._refresh()
+
+    def _refresh(self):
+        waiting = self.device.present
+        self.title_lbl.setText("Conectando…" if waiting else self._title)
+        self.text_lbl.setText("Ele está no USB. Se demorar, tire e ponha o cabo." if waiting else self._text)
 
 
 class DeviceView(QWidget):

@@ -1,15 +1,14 @@
 """Início: um cartão por equipamento. E o botão de cada um na barra lateral."""
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout
 
 from ..devices.device import BUSY, OFF, ON, Device
-from . import formula_wheel, theme
+from . import theme
 from .pages import Page, grid_of
+from .photos import device_pixmap
 from .widgets import label, section
 
-PHOTOS = {"base": formula_wheel.PHOTO_PATH, "aro": formula_wheel.RIM_PATH}     # Known.key -> foto do cartão
 PHOTO_SIZE = QSize(190, 150)
 
 
@@ -103,19 +102,9 @@ class DeviceCard(QFrame):
         col.addWidget(self.open_btn, 0, Qt.AlignmentFlag.AlignLeft)
         row.addLayout(col, 1)
 
-        self._load_photo()
+        self.photo.setPixmap(device_pixmap(device.known.key, PHOTO_SIZE, 2.0))    # nítida também com zoom do Windows
         device.changed.connect(self.refresh)
         self.refresh()
-
-    def _load_photo(self):
-        pm = QPixmap(PHOTOS.get(self.device.known.key, ""))
-        if pm.isNull():
-            self.photo.hide()
-            return
-        dpr = 2.0                    # nítida também em tela com zoom do Windows
-        pm = pm.scaled(PHOTO_SIZE * dpr, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-        pm.setDevicePixelRatio(dpr)
-        self.photo.setPixmap(pm)
 
     def refresh(self):
         self.dot.set(self.device.level)

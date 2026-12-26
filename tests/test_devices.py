@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QApplication
 from ontrack import board, devices
 from ontrack.board import CONNECTED, CONNECTING, DISCONNECTED, Transport
 from ontrack.demo import DemoTransport
-from ontrack.devices import rim, rim_link, usb
+from ontrack.devices import hid_link, rim, rim_link, usb
 from ontrack.devices.device import BUSY, OFF, ON, Device
 from ontrack.devices.openffboard import BaseDevice
 
@@ -35,7 +35,7 @@ class UsbTest(unittest.TestCase):
 
     def test_warns_only_when_it_changes_and_says_which(self):
         plugged = set()
-        watcher = usb.UsbWatcher(check=lambda vid, pid: (vid, pid) in plugged)
+        watcher = usb.UsbWatcher(check=lambda vid, pid, name: (vid, pid) in plugged)
         seen = []
         watcher.changed.connect(lambda key, on: seen.append((key, on)))
         rim = (devices.RIM.vid, devices.RIM.pid)
@@ -256,7 +256,7 @@ class RimDeviceTest(unittest.TestCase):
         self.opened = []
         self.device = rim.RimDevice(link=lambda parent: rim_link.RimLink(parent, self.open))
         self.addCleanup(self.device.close)
-        patch = mock.patch.object(rim_link, "RETRY_S", 0.02)
+        patch = mock.patch.object(hid_link, "RETRY_S", 0.02)
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -370,7 +370,7 @@ WINDOW = textwrap.dedent("""
     from ontrack.devices import openffboard, rim_link, usb
     from tests.test_devices import FakeRim
     openffboard.list_ports = lambda: []                  # nunca a base ou o aro ligados neste PC
-    usb.is_present = lambda vid, pid: False
+    usb.is_present = lambda *_: False
     from ontrack.ui.rim_view import ColorCard
     from ontrack.ui.window import MainWindow
     win = MainWindow()

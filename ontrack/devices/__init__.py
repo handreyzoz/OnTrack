@@ -1,7 +1,7 @@
 """Os equipamentos que o OnTrack conhece.
 
-Para acrescentar um: uma linha aqui e, se ele tiver ajustes, um Device próprio (como o
-openffboard.py) e a tela dele em ontrack/ui.
+Para acrescentar um aro que seja um controle de jogo comum, basta uma linha em GAMEPADS. Um que
+tenha ajustes precisa também de um Device próprio (como o rim.py) e da tela dele em ontrack/ui.
 """
 
 from dataclasses import dataclass
@@ -16,9 +16,15 @@ class Known:
     kind: str      # o que ele é, em uma palavra
     vid: int       # identificação USB
     pid: int
+    usb_name: str = ""    # para quem usa um VID de todo mundo: o nome que ele diz no USB tem que ser este
 
 
 BASE = Known("base", "Base OpenFFBoard", "Base", *OFFICIAL_VID_PID)
 RIM = Known("aro", "Aro OnTrack", "Aro", 0xF055, 0xA520)    # firmware/aro-usb/PROTOCOLO.md
 
-KNOWN = (BASE, RIM)
+# 0x0483 é da ST, a fabricante do chip, e aparece em muita placa caseira: por isso o nome também conta
+F499 = Known("f499", "Pokornyi F499", "Aro", 0x0483, 0xCB14, "PE F499")
+HYPR = Known("hypr", "Pokornyi HYP-R", "Aro", 0x0483, 0xCB10, "PE HYP-R")
+GAMEPADS = (F499, HYPR)                  # controles de jogo comuns: só reconhece e mostra os botões
+
+KNOWN = (BASE, RIM, *GAMEPADS)

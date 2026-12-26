@@ -8,8 +8,9 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QMainWindow, QMessageBox,
                                QProgressDialog, QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
-from .. import __version__, updater
+from .. import __version__, devices, updater
 from ..board import CONNECTED
+from ..devices.gamepad import GamepadDevice
 from ..devices.openffboard import BaseDevice
 from ..devices.rim import RimDevice
 from ..devices.usb import UsbWatcher
@@ -17,6 +18,7 @@ from ..profiles import ProfileStore
 from ..updater import Release, Updater
 from . import brand, icons, theme
 from .base_view import PROFILES, BaseActions, BaseView
+from .gamepad_view import GamepadView
 from .home import DeviceButton, HomePage
 from .pages import scroll
 from .rim_view import RimView
@@ -39,7 +41,8 @@ class MainWindow(QMainWindow):
         self.base = BaseDevice(self.prefs, self)
         self.board = self.base.board
         self.rim = RimDevice(self)
-        self.devices = [self.base, self.rim]
+        self.gamepads = [GamepadDevice(k, self) for k in devices.GAMEPADS]
+        self.devices = [self.base, self.rim, *self.gamepads]
         self.store = ProfileStore(os.path.join(data_dir(), "profiles.json"))
         self._updating = False
         self._waiting_save = False
@@ -71,13 +74,13 @@ class MainWindow(QMainWindow):
         self._home_scroll = scroll(self.home)
         self.screens.addWidget(self._home_scroll)
         self.base_view = BaseView(self.base, self.store, self.prefs)
-        self.base_view.page_changed.connect(self._refresh_titles)
         self.base_view.disconnect_clicked.connect(self._disconnect)
         self.base_view.profile_applied.connect(self._on_profile_applied)
         self.rim_view = RimView(self.rim, self.prefs)
-        self.rim_view.page_changed.connect(self._refresh_titles)
-        self.views = {self.base.known.key: self.base_view, self.rim.known.key: self.rim_view}
+        self.views = {self.base.known.key: self.base_view, self.rim.known.key: self.rim_view,
+                      **{g.known.key: GamepadView(g, self.prefs) for g in self.gamepads}}
         for view in self.views.values():
+            view.page_changed.connect(self._refresh_titles)
             self.screens.addWidget(view)
 
         self.toast = Toast(root)
@@ -391,7 +394,8 @@ class MainWindow(QMainWindow):
             return
         self.prefs.setValue("geometry", self.saveGeometry())
         self.board.disconnect()
-        self.rim.close()
+        for d in (self.rim, *self.gamepads):
+            d.close()
         super().closeEvent(e)
 
     def resizeEvent(self, e):

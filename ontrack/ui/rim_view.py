@@ -1,16 +1,16 @@
 """Telas do aro OnTrack: os botões ao vivo e os LEDs."""
 
-from PySide6.QtCore import QObject, QPointF, QRectF, QSettings, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPen, QRadialGradient
+from PySide6.QtCore import QPointF, QSettings, Qt, QTimer
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (QColorDialog, QFrame, QHBoxLayout, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
 from ..board import CONNECTED
 from ..devices import rim
 from ..devices.rim import RimDevice
 from . import formula_wheel, icons, theme
-from .device_view import DeviceView
+from .device_view import DeviceView, Offline
+from .lamps import ButtonGlow, LampList, draw_lamp
 from .pages import Page, grid_of
-from .theme import qc
 from .widgets import SettingCard, card, label, section
 
 # Onde fica cada botão na foto (1024 x 1024), na ordem dos números. Vale para a montagem do
@@ -19,64 +19,6 @@ SPOTS = ((795, 472), (228, 472), (290, 324), (326, 289), (697, 289), (733, 324),
          (233, 675), (403, 675), (621, 675), (791, 675))
 SPOT_R = 24
 SWATCHES = ("#FF0000", "#FF5000", "#FFB400", "#00FF00", "#00C8FF", "#0050FF", "#8C00FF", "#FF0078", "#FFFFFF")
-
-
-class ButtonGlow(QObject):
-    """O brilho de cada botão, de 0 a 1. Apaga devagar, para dar para ver um toque curto de encoder."""
-
-    changed = Signal()
-    FADE_MS, FRAME_MS = 350, 16
-
-    def __init__(self, parent: QObject | None = None):
-        super().__init__(parent)
-        self.levels: list[float] = []
-        self._pressed = 0
-        self._timer = QTimer(self, interval=self.FRAME_MS, timeout=self._fade)
-
-    def set_count(self, count: int):
-        if count != len(self.levels):
-            self.levels = [0.0] * count
-            self.changed.emit()
-
-    def set_pressed(self, pressed: int):
-        self._pressed = pressed
-        for i in range(len(self.levels)):
-            if pressed >> i & 1:
-                self.levels[i] = 1.0
-        self._timer.start()
-        self.changed.emit()
-
-    def _fade(self):
-        step = self.FRAME_MS / self.FADE_MS
-        busy = False
-        for i, level in enumerate(self.levels):
-            if level and not self._pressed >> i & 1:
-                self.levels[i] = max(0.0, level - step)
-                busy = True
-        if busy:
-            self.changed.emit()
-        else:
-            self._timer.stop()
-
-
-def _lamp(p: QPainter, c: QPointF, r: float, number: int, level: float):
-    if level:
-        halo = QRadialGradient(c, r * 2)
-        halo.setColorAt(0.4, qc(theme.ACCENT_HI, round(150 * level)))
-        halo.setColorAt(1, qc(theme.ACCENT_HI, 0))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(halo)
-        p.drawEllipse(c, r * 2, r * 2)
-    off, on = QColor(theme.INPUT), QColor(theme.ACCENT_HI)
-    p.setBrush(QColor.fromRgbF(*(a + (b - a) * level for a, b in zip(off.getRgbF()[:3], on.getRgbF()[:3]))))
-    p.setPen(QPen(qc("#FFFFFF" if level > 0.5 else theme.MUTED), r * 0.09))
-    p.drawEllipse(c, r, r)
-    f = QFont(p.font())
-    f.setPixelSize(max(1, round(r * 1.08)))
-    f.setBold(True)
-    p.setFont(f)
-    p.setPen(qc("#FFFFFF" if level else theme.TEXT))
-    p.drawText(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), Qt.AlignmentFlag.AlignCenter, str(number))
 
 
 class RimPicture(QWidget):
@@ -99,39 +41,7 @@ class RimPicture(QWidget):
             p.drawPixmap(QPointF(0, 0), formula_wheel.photo_pixmap(formula_wheel.RIM_PATH, k, self.devicePixelRatioF()))
         if len(self.glow.levels) == len(SPOTS):     # outra montagem: a lista do lado mostra os botões
             for i, (x, y) in enumerate(SPOTS):
-                _lamp(p, QPointF(x * k, y * k), SPOT_R * k, i + 1, self.glow.levels[i])
-
-
-class LampList(QWidget):
-    """Número e nome de cada botão, acendendo junto com a foto."""
-
-    ROW, R = 30, 11
-
-    def __init__(self, glow: ButtonGlow):
-        super().__init__()
-        self.glow = glow
-        self.names: list[str] = []
-        self.setMinimumWidth(210)
-        glow.changed.connect(self.update)
-
-    def set_names(self, names: list[str]):
-        self.names = names
-        self.setMinimumHeight(self.ROW * len(names))
-        self.update()
-
-    def paintEvent(self, e):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        base = QFont(self.font())
-        base.setPixelSize(13)
-        for i, (name, level) in enumerate(zip(self.names, self.glow.levels)):
-            y = self.ROW * (i + 0.5)
-            p.setFont(base)
-            _lamp(p, QPointF(self.R + 3, y), self.R, i + 1, level)
-            p.setFont(base)
-            p.setPen(qc(theme.TEXT if level else theme.MUTED))
-            p.drawText(QRectF(2 * self.R + 16, y - self.ROW / 2, self.width(), self.ROW),
-                       Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, name)
+                draw_lamp(p, QPointF(x * k, y * k), SPOT_R * k, i + 1, self.glow.levels[i])
 
 
 class ButtonsPage(Page):
@@ -284,39 +194,10 @@ class LedsPage(Page):
         self._testing.start()
 
 
-class RimOffline(QWidget):
-    """Aparece enquanto o aro não responde."""
-
-    def __init__(self, device: RimDevice):
-        super().__init__()
-        self.device = device
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(32, 32, 32, 32)
-        lay.setSpacing(10)
-        lay.addStretch(1)
-        art = label()
-        art.setPixmap(icons.pixmap("usb", theme.ACCENT, 64, 1.4))
-        self.title_lbl = label("", "pageTitle")
-        self.text_lbl = label("", "pageSub", wrap=True)
-        for w in (art, self.title_lbl, self.text_lbl):
-            w.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            lay.addWidget(w)
-        lay.addStretch(2)
-        device.changed.connect(self._refresh)
-        self._refresh()
-
-    def _refresh(self):
-        if self.device.present:
-            self.title_lbl.setText("Conectando ao aro…")
-            self.text_lbl.setText("Ele está no USB. Se demorar, tire e ponha o cabo.")
-        else:
-            self.title_lbl.setText("Ligue o seu aro")
-            self.text_lbl.setText("Encaixe o aro na base ou ligue o cabo USB dele. Ele é encontrado sozinho.")
-
-
 class RimView(DeviceView):
     def __init__(self, device: RimDevice, prefs: QSettings):
-        super().__init__(prefs, "rim_page", RimOffline(device), [
+        offline = Offline(device, "Ligue o seu aro", "Encaixe o aro na base ou ligue o cabo USB dele. Ele é encontrado sozinho.")
+        super().__init__(prefs, "rim_page", offline, [
             ("Botões", "buttons", ButtonsPage(device)),
             ("LEDs", "leds", LedsPage(device)),
         ])
