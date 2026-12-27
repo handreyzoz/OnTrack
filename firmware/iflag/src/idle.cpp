@@ -169,53 +169,33 @@ static void drawHeart(uint32_t ms, Frame frame) {
   paint(frame, [&](int32_t x, int32_t y) { return dot(INNER, x, y) ? dim(BLOOD, in) : dot(WHOLE, x, y) ? dim(BLOOD, out) : BLACK; });
 }
 
-// Uma coluna da faixa que passa pelo painel: as letras de ONTRACK e, atrás delas, o quadriculado que se desfaz
-static constexpr int32_t FLAG_AT = 58;
-
+// O quadriculado da logo da OnTrack: a primeira coluna em vermelho, e cada uma mais apagada que a anterior
 static Rgb logoAt(int32_t column, int32_t y) {
-  static const char WORD[SIDE][FLAG_AT - 2] = {
-      ".####.  ##...##  ######  #####.  ..##..  .####.  ##..##",
-      "##..##  ##...##  ######  ##..##  .####.  ##..##  ##.##.",
-      "##..##  ###..##  ..##..  ##..##  ##..##  ##....  ####..",
-      "##..##  ####.##  ..##..  ##..##  ##..##  ##....  ###...",
-      "##..##  ##.####  ..##..  #####.  ######  ##....  ###...",
-      "##..##  ##..###  ..##..  ##.##.  ##..##  ##....  ####..",
-      "##..##  ##...##  ..##..  ##..##  ##..##  ##..##  ##.##.",
-      ".####.  ##...##  ..##..  ##..##  ##..##  .####.  ##..##",
-  };
-  static constexpr Rgb INK = {ONE / 2, ONE / 2, ONE / 2};  // branco cheio passaria do limite de corrente, e as letras pulsariam
-  static constexpr int32_t FADING[] = {ONE, q(.46), q(.18), q(.07)};  // cada coluna de quadrados mais apagada
-  if (column < 0 || column >= FLAG_AT + SIDE) return BLACK;
-  if (column < FLAG_AT) return column < FLAG_AT - 3 && WORD[y][column] == '#' ? INK : BLACK;
-  const int32_t block = (column - FLAG_AT) / 2;
+  static constexpr int32_t FADING[] = {ONE, q(.46), q(.18), q(.07)};
+  if (column < 0 || column >= SIDE) return BLACK;
+  const int32_t block = column / 2;
   return (block + y / 2) % 2 ? BLACK : dim(block ? WHITE : RED, FADING[block]);
 }
 
-// A logo da OnTrack: a palavra passa correndo, o quadriculado freia no painel, brilha e arranca
+// Ele chega correndo, freia no painel, brilha e arranca
 static void drawLogo(uint32_t ms, Frame frame) {
-  static constexpr int32_t LEAD = 300, RUN = 4214, BRAKE = 1000, STAY = 3400, GO = 850, END = 400;
-  static constexpr int32_t SPEED = 14, SLIDE = SPEED / 2;  // pontos por segundo; quanto ainda anda freando
-  static constexpr int32_t SHINE = 1700;                   // de quanto em quanto tempo um reflexo cruza o quadriculado
-  int32_t t = (int32_t)(ms % (LEAD + RUN + BRAKE + STAY + GO + END)) - LEAD;
+  static constexpr int32_t LEAD = 400, BRAKE = 1000, SHINE = 1700, STAY = 3 * SHINE, GO = 850;
+  int32_t t = (int32_t)(ms % (LEAD + BRAKE + STAY + GO)) - LEAD;
   if (t < 0) return;
-  int32_t at, lean = ONE, shine = -1;  // onde a faixa está, a inclinação das letras e o instante do reflexo
-  if (t < RUN) {
-    at = (FLAG_AT - SLIDE) * ONE - (RUN - t) * q(SPEED / 1000.);
-  } else if ((t -= RUN) < BRAKE) {
+  int32_t at = 0, lean = 0, shine = -1;  // quanto ele já passou do lugar, a inclinação e o instante do reflexo
+  if (t < BRAKE) {
     lean = ONE - t * ONE / BRAKE;
-    at = FLAG_AT * ONE - SLIDE * square(lean);
+    at = -(SIDE + 1) * square(lean);
   } else if ((t -= BRAKE) < STAY) {
-    lean = 0;
-    at = FLAG_AT * ONE;
     shine = t % SHINE;
   } else {
     t -= STAY;
     lean = clamp01(t * q(.0025));
-    at = FLAG_AT * ONE + 13 * square(t * ONE / 1000);
+    at = 13 * square(t * ONE / 1000);
   }
   paint(frame, [&](int32_t x, int32_t y) {
     const int32_t u = x * ONE + at - (y < SIDE / 2 ? lean : 0);  // no itálico, a metade de cima vai um ponto à frente
-    // Troca de ponto rápido, mas não de uma vez: as letras ficam nítidas e o movimento não treme
+    // Troca de ponto rápido, mas não de uma vez: os quadrados ficam nítidos e o movimento não treme
     const Rgb color = mix(logoAt(u >> 16, y), logoAt((u >> 16) + 1, y), clamp01(2 * frac(u) - ONE / 2));
     if (shine < 0 || color.r == 0) return color;
     const int32_t away = distance(x * ONE - (2 * y - (SIDE - 1)) * q(.175), shine * q(.011) - 3 * ONE);

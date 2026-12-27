@@ -30,7 +30,7 @@ FLIP = _param("flip", "Espelhar", "Se o F aparece ao contrário, como num espelh
 ZIGZAG = _param("zigzag", "Linhas em zigue-zague", "Se o F aparece embaralhado: em alguns painéis, uma linha de LEDs vai e a "
                 "seguinte volta.", 0, 1, 0, kind=TOGGLE)
 
-DEMO_INFO = {"fw": "1.2.0", "model": "iflag", "name": "OnTrack iFlag", "leds": 64, "boot": 1}
+DEMO_INFO = {"fw": "1.2.1", "model": "iflag", "name": "OnTrack iFlag", "leds": 64, "boot": 1}
 
 
 class IFlagDevice(OnTrackDevice):

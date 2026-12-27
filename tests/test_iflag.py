@@ -167,7 +167,7 @@ WINDOW = textwrap.dedent("""
     out["leds"] = [leds.isVisible(), leds.simhub_lbl.isVisible(), colors.buttons[1].isEnabled()]
     idle = next(c for c in leds.findChildren(SettingCard) if c.p.cmd == "idle")
     offered = lambda: [sum(b.isVisible() for b in idle.seg.buttons()), idle.more_lbl.isVisible(),
-                       idle.reset_btn.isVisible()]       # o padrão é a logo, que só o firmware novo tem
+                       idle.reset_btn.isVisible()]       # o padrão é a OnTrack, que só o firmware novo tem
     out["offered"] = [offered()]
     win.iflag.set_value("iflag.0.idle", 2)               # a cor só vale nas animações de uma cor
     colors.buttons[1].click()                            # #FF5000
