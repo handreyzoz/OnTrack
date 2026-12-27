@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from . import readers
+from . import counter_strike, readers
 
 
 @dataclass(frozen=True)
@@ -12,6 +12,7 @@ class Game:
     programs: tuple[str, ...]            # em minúsculas
     reader: type[readers.Reader]
     hint: str                            # o que fazer se o jogo está aberto e a telemetria não chega
+    waiting: str = "você entrar na pista"        # o que falta para as luzes acenderem
 
 
 GAMES = (
@@ -28,4 +29,7 @@ GAMES = (
     Game("ets2", "Euro Truck Simulator 2", ("eurotrucks2.exe",), readers.EuroTruck2,
          "Este jogo precisa de um plugin: copie o scs-telemetry.dll (Win64) para a pasta bin\\win_x64\\plugins do jogo. "
          "Ele está em github.com/RenCloud/scs-sdk-plugin, em Releases."),
+    Game("cs2", "Counter-Strike 2", ("cs2.exe",), counter_strike.CounterStrike,
+         "Este jogo precisa de um arquivo de configuração: coloque pelo botão da parte Counter-Strike 2, nesta tela. "
+         "Se ele já está lá, feche o jogo e abra de novo.", waiting="a partida"),
 )

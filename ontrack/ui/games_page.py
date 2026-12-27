@@ -9,11 +9,13 @@ from ..car_rotation import PER_CAR, CarRotation
 from ..devices.device import BUSY, OFF, ON
 from ..game_profiles import GameProfiles
 from ..games import GAMES, Game, readers
+from ..games.counter_strike import Match
 from ..games.readers import Telemetry
 from ..lights import Lights
 from . import icons, theme
 from .home import StatusDot
 from .led_pictures import LedPicture
+from .match_cards import ConfigCard, MatchTiles, match_notice, match_text
 from .pages import Page, grid_of
 from .theme import qc
 from .widgets import FlowLayout, SettingCard, StatTile, label, section
@@ -71,10 +73,10 @@ class LiveCard(QFrame):
         self.name_lbl = label("", "deviceTitle")
         top.addWidget(self.name_lbl)
         top.addStretch()
-        self.beside_lbl = label("", "chip")
-        self.beside_lbl.setStyleSheet(f"color: {theme.YELLOW};")
-        self.beside_lbl.hide()
-        top.addWidget(self.beside_lbl)
+        self.notice_lbl = label("", "chip")
+        self.notice_lbl.setStyleSheet(f"color: {theme.YELLOW};")
+        self.notice_lbl.hide()
+        top.addWidget(self.notice_lbl)
         self.state_lbl = label("", "chip")
         top.addWidget(self.state_lbl)
         lay.addLayout(top)
@@ -95,24 +97,38 @@ class LiveCard(QFrame):
             tiles.addWidget(tile, 1)
         col.addLayout(tiles)
         lay.addWidget(self.live)
+        self.match = MatchTiles()
+        lay.addWidget(self.match)
 
-    def show_game(self, game: Game | None, t: Telemetry | None):
+    def show_game(self, game: Game | None, t: Telemetry | Match | None):
         self.dot.set(OFF if not game else ON if t else BUSY)
         self.name_lbl.setText(game.name if game else "Nenhum jogo aberto")
         self.state_lbl.setVisible(bool(game))
-        self.state_lbl.setText("Esperando a telemetria" if not t else "Na pista" if t.driving else "No menu ou em pausa")
-        self.text_lbl.setText("Abra um dos jogos abaixo: o OnTrack reconhece sozinho." if not game else game.hint if not t else
-                              "  ·  ".join(filter(None, (t.car, t.track))))
-        self.text_lbl.setVisible(bool(self.text_lbl.text()))
-        self.live.setVisible(bool(t))
-        self.beside_lbl.setVisible(bool(t and (t.left or t.right)))
-        if t:
+        car, match = isinstance(t, Telemetry), isinstance(t, Match)
+        if car:
+            state, text = "Na pista" if t.driving else "No menu ou em pausa", "  ·  ".join(filter(None, (t.car, t.track)))
+            notice = ("Carros dos dois lados" if t.left and t.right else "Carro à esquerda" if t.left else
+                      "Carro à direita" if t.right else "")
+        elif match:
+            state, text, notice = "Na partida" if t.playing else "No menu", match_text(t), match_notice(t)
+        else:
+            state, notice = "Esperando a telemetria", ""
+            text = game.hint if game else "Abra um dos jogos abaixo: o OnTrack reconhece sozinho."
+        self.state_lbl.setText(state)
+        self.text_lbl.setText(text)
+        self.text_lbl.setVisible(bool(text))
+        self.notice_lbl.setText(notice)
+        self.notice_lbl.setVisible(bool(notice))
+        self.live.setVisible(car)
+        self.match.setVisible(match and t.playing)
+        if match:
+            self.match.show_match(t)
+        if car:
             self.bar.set_level(t.rpm / t.max_rpm if t.max_rpm > 0 else 0)
             self.rpm.set(str(t.rpm))
             self.rpm.unit.setText(f"de {t.max_rpm} rpm" if t.max_rpm > 0 else "rpm")
             self.gear.set(gear_name(t.gear))
             self.speed.set(str(round(t.speed)))
-            self.beside_lbl.setText("Carros dos dois lados" if t.left and t.right else "Carro à esquerda" if t.left else "Carro à direita")
             self.flag.set(t.flag or "Nenhuma", FLAG_COLORS.get(t.flag) if t.flag else theme.FAINT)
 
 
@@ -290,6 +306,10 @@ class GamesPage(Page):
             c.chosen.connect(self._choose)
         self.body.addLayout(grid_of(self.cards))
         self.body.addSpacing(6)
+        self.body.addWidget(section("Counter-Strike 2"))
+        self.cs2 = ConfigCard(self.watcher)
+        self.body.addWidget(self.cs2)
+        self.body.addSpacing(6)
         self.body.addWidget(section("Rotação de cada carro"))
         self.cars = CarsCard(cars)
         self.body.addLayout(grid_of([self._wide(SettingCard(PER_CAR, cars)), self.cars]))
@@ -315,6 +335,7 @@ class GamesPage(Page):
 
     def showEvent(self, e):
         super().showEvent(e)
+        self.cs2.look()
         self.refresh()                   # os perfis mudam na outra tela
 
     def refresh(self):
@@ -334,6 +355,7 @@ class GamesPage(Page):
 
     def _refresh_live(self):
         self.live.show_game(self.watcher.game, self.watcher.telemetry)
+        self.cs2.refresh()
         self.lights.draw()
 
     def _choose(self, game: Game, choice):

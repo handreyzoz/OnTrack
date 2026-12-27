@@ -13,7 +13,10 @@ from .board import CONNECTED
 from .devices import light_link
 from .devices.light_link import LightLink
 from .devices.ontrack_device import OnTrackDevice
+from .games import Game
+from .games.counter_strike import Match
 from .games.watcher import GameWatcher
+from .match_art import MatchArt
 from .pref_settings import PrefSettings
 from .settings import CHOICE, TOGGLE, Param
 
@@ -70,6 +73,7 @@ class Lights(PrefSettings):
         self.panel: bytes | None = None
         self._gear, self._neutral_at = 0, 0.0
         self._flag, self._flag_at = "", 0.0
+        self._match = MatchArt()
         self._later = QTimer(self, singleShot=True, interval=round(GRACE_S * 1000) + 100, timeout=self.refresh)
         watcher.ticked.connect(self._draw)
         watcher.game_changed.connect(lambda _: self._draw(changed=True))
@@ -98,17 +102,19 @@ class Lights(PrefSettings):
         return ""
 
     def refresh(self):
+        game = self.watcher.game
+        waiting = game.waiting if game else Game.waiting
         before = [lamp.status for lamp in self.lamps]
         for lamp, picture in zip(self.lamps, (self.bar, self.panel)):
             obstacle = self._obstacle(lamp)
-            if obstacle or not self.watcher.game:
+            if obstacle or not game:
                 self._release(lamp)
             else:
                 if not lamp.link:
                     lamp.link = self._make_link(lamp.device, self)
                     lamp.link.start()
                 lamp.show(picture)
-            lamp.status = obstacle or ("Com o OnTrack" if lamp.picture else "Com o OnTrack, esperando você entrar na pista")
+            lamp.status = obstacle or ("Com o OnTrack" if lamp.picture else f"Com o OnTrack, esperando {waiting}")
         if before != [lamp.status for lamp in self.lamps]:
             self.changed.emit()
 
@@ -126,7 +132,9 @@ class Lights(PrefSettings):
         """Chamado a cada leitura da telemetria, porque as bandeiras se mexem mesmo com o carro parado."""
         t, now = self.watcher.telemetry, time.monotonic()
         bar = panel = None
-        if t and t.driving:
+        if isinstance(t, Match):
+            bar, panel = self._match.draw(t, now)
+        elif t and t.driving:
             if t.gear:
                 self._gear, self._neutral_at = t.gear, now
             elif now - self._neutral_at > NEUTRAL_S:
