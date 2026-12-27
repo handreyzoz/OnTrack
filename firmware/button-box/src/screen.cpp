@@ -14,6 +14,7 @@ static PageState state;
 static uint8_t tab = TAB_CAR, lastKeys = TAB_CAR;  // `lastKeys`: para onde os Ajustes voltam
 static bool pcHere = false, appHere = false, modeOn = false;
 static uint32_t clockNow = 0, pageAt = 0, usedAt = 0;
+static int8_t onAir = SCENE_UNKNOWN;  // vale só com o app aberto
 
 static bool onKeys() { return pcHere && tab < TAB_TUNES; }
 static bool onPage(uint8_t page) { return pcHere && appHere && tab == TAB_TUNES && state.page == page; }
@@ -61,13 +62,15 @@ static Rect tabRect(uint8_t t) {
 
 enum Hit : uint8_t {
   NOTHING, KEYS_TAB, TUNES_TAB = KEYS_TAB + TAB_TUNES, KEY, TILE = KEY + KEYS_IN_PAGE, LESS = TILE + 6, MORE, USE, ROW, BACKWARD = ROW + 3,
-  FORWARD, CANCEL, RETURN, HIT_COUNT, OPEN = HIT_COUNT, TAP_COUNT = OPEN + 6
+  FORWARD, CANCEL, RETURN, HIT_COUNT, OPEN = HIT_COUNT, SCENE = OPEN + 6, TAP_COUNT = SCENE + SCENE_COUNT
 };
 // O que o app recebe de cada toque. As teclas e as abas delas não são com ele.
 static constexpr const char* NAMES[TAP_COUNT] = {
     "", "", "", "", "tunes", "", "", "", "", "", "", "tune0", "tune1", "tune2", "tune3", "tune4", "tune5", "down", "up", "use",
-    "row0", "row1", "row2", "prev", "next", "no", "back", "open0", "open1", "open2", "open3", "open4", "open5"};
-static_assert(NAMES[TUNES_TAB][0] == 't' && NAMES[TILE][4] == '0' && NAMES[ROW][3] == '0' && NAMES[OPEN][4] == '0');
+    "row0", "row1", "row2", "prev", "next", "no", "back", "open0", "open1", "open2", "open3", "open4", "open5",
+    "scene0", "scene1", "scene2", "scene3", "scene4"};
+static_assert(NAMES[TUNES_TAB][0] == 't' && NAMES[TILE][4] == '0' && NAMES[ROW][3] == '0' && NAMES[OPEN][4] == '0' &&
+              NAMES[SCENE][5] == '0');
 static uint8_t pressed = NOTHING;
 
 static bool isKey(uint8_t hit) { return hit >= KEY && hit < TILE; }
@@ -139,6 +142,17 @@ static void openTunes() {
   openTab(TAB_TUNES);
 }
 
+static void touchUpScenes() {
+  for (uint8_t i = 0; onKeys() && i < KEYS_IN_PAGE; i++)
+    if (keys[tab * KEYS_IN_PAGE + i].kind == KEY_SCENE) touchUp(cell(i));
+}
+
+void screenScene(int8_t scene) {
+  if (scene == onAir) return;
+  onAir = scene;
+  touchUpScenes();
+}
+
 void screenTick(uint32_t now, bool pc, bool app, bool mode, uint32_t own, uint32_t backMs) {
   static uint32_t lastOwn = 0;
   clockNow = now;
@@ -150,6 +164,7 @@ void screenTick(uint32_t now, bool pc, bool app, bool mode, uint32_t own, uint32
   if (app != appHere) {
     appHere = app;
     if (tab == TAB_TUNES) changed();
+    touchUpScenes();
   }
   if (mode != modeOn) {
     modeOn = mode;
@@ -266,7 +281,8 @@ static void press(uint8_t hit) {
       tap(OPEN + tune);
       return;
     }
-    keysPress(i);
+    if (keys[i].kind == KEY_SCENE) tap(SCENE + keys[i].value);
+    else keysPress(i);
   } else {
     tap(hit);
   }
@@ -339,15 +355,17 @@ static void drawKeys() {
       card(r, NAV);
       continue;
     }
-    card(r, on ? ACCENT : CARD);
+    const int8_t scene = appHere ? onAir : SCENE_UNKNOWN;
+    const uint16_t ink = k.kind == KEY_SCENE && scene == SCENE_UNKNOWN && !on ? FAINT : TEXT;
+    card(r, on || (k.kind == KEY_SCENE && scene == (int8_t)k.value) ? ACCENT : CARD);
     if (on) drawChecks(r);
     if (k.icon < ICON_COUNT && k.name[0]) {
-      icon(ICONS[k.icon].at, KEY_ICON, r.x + 30, r.y + 14, TEXT);
-      textIn(SMALL, {(int16_t)(r.x + 4), (int16_t)(r.y + 61), 90, 20}, k.name, TEXT);
+      icon(ICONS[k.icon].at, KEY_ICON, r.x + 30, r.y + 14, ink);
+      textIn(SMALL, {(int16_t)(r.x + 4), (int16_t)(r.y + 61), 90, 20}, k.name, ink);
     } else if (k.icon < ICON_COUNT) {
-      icon(ICONS[k.icon].at, KEY_ICON, r.x + 30, r.y + 26, TEXT);
+      icon(ICONS[k.icon].at, KEY_ICON, r.x + 30, r.y + 26, ink);
     } else {
-      textIn(ITALIC, {(int16_t)(r.x + 5), r.y, 88, r.h}, k.name, TEXT, 2);
+      textIn(ITALIC, {(int16_t)(r.x + 5), r.y, 88, r.h}, k.name, ink, 2);
     }
   }
 }

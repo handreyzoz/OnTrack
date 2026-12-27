@@ -12,6 +12,8 @@ from PySide6.QtCore import QObject, QTimer
 from . import box_control
 from .board import CONNECTED
 from .box_control import BoxControl, ProfileTune, Tune
+from .broadcast import UNKNOWN
+from .broadcast.scenes import SCREENS
 from .games.readers import Telemetry
 from .rotation import Notice
 
@@ -55,6 +57,7 @@ class BoxScreen(QObject):
         self.page = TUNES
         self.top = 0                     # o primeiro perfil da lista
         self.asked = ""                  # o perfil esperando a confirmação
+        self.on_air = UNKNOWN            # a tela da transmissão, pela posição
         self._note, self._note_until = "", 0.0
         self._sent: dict[str, str] = {}
         self._timer = QTimer(self, interval=self.TICK_MS, timeout=self.refresh)
@@ -123,9 +126,16 @@ class BoxScreen(QObject):
     def _names(self) -> list[str]:
         return [p.name for p in self.store.profiles]
 
+    def show_on_air(self, screen: int):
+        """A tecla da tela que está no ar fica acesa."""
+        self.on_air = screen
+        self.refresh()
+
     def refresh(self):
         """Manda o que mudou. Chamado sempre: os valores vêm de vários lugares."""
         if self._timer.isActive():
+            if self.box.has_scene_keys:
+                self._show("scene", json.dumps({"scene": self.on_air}, separators=(",", ":")))
             {TUNES: self._send_tunes, TUNE: self._send_tune, LIST: self._send_list, ASK: self._send_ask}[self.page]()
 
     def _show(self, key: str, line: str):
@@ -179,6 +189,8 @@ class BoxScreen(QObject):
             self.open(TUNES)
         elif name == "open" and 0 <= index < len(self.control.tunes):      # uma tecla com a função de abrir um ajuste
             self._open_tune(index)
+        elif name == "scene" and 0 <= index < len(SCREENS):      # vale também na pista: não mexe no volante
+            self.control.scene_asked.emit(SCREENS[index].key)
         elif name == "tune" and self.page == TUNES and 0 <= index < len(self.control.tunes):
             self._open_tune(index)
         elif tap == "no":

@@ -6,6 +6,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -15,7 +16,7 @@ from PySide6.QtWebSockets import QWebSocketProtocol, QWebSocketServer
 from PySide6.QtWidgets import QApplication
 
 from ontrack import broadcast
-from ontrack.broadcast import BAR, CAMERA, CHAT, CORNER, Broadcast, obs, pages, scenes
+from ontrack.broadcast import AUTO, BAR, CAMERA, CHAT, CORNER, COUNTDOWN, OTHER, UNKNOWN, Broadcast, obs, pages, scenes
 from ontrack.broadcast.obs import CLOSED, CONNECTED, DENIED, REFUSED, ObsError, ObsLink
 from ontrack.games.counter_strike import Match
 from ontrack.games.watcher import GameWatcher
@@ -23,7 +24,7 @@ from tests.test_games import Pc, lmu
 from tests.test_shortcuts import wait_for
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TRACK, TALK = "OnTrack - Na pista", "OnTrack - Conversa"
+TRACK, TALK, START = "OnTrack - Na pista", "OnTrack - Conversa", "OnTrack - Começando"
 
 
 class FakeObs:
@@ -34,6 +35,7 @@ class FakeObs:
         self.inputs = {"Webcam": ("dshow_input", {}), "Tela": ("monitor_capture", {}), "Microfone": ("wasapi_input_capture", {})}
         self.on_air = "Minha cena"
         self.asked: list[str] = []
+        self.pages: list[str] = []       # o que as páginas ouviram
         self.refuse = ""                 # o pedido que ele recusa
         self._id = 100
 
@@ -99,6 +101,14 @@ class FakeObs:
 
     def OpenInputPropertiesDialog(self, inputName):
         assert inputName in self.inputs
+
+    def CallVendorRequest(self, vendorName, requestType, requestData):
+        assert (vendorName, requestType) == ("obs-browser", "emit_event")
+        self.pages.append(requestData["event_name"])
+
+    def SetCurrentProgramScene(self, sceneName):
+        assert sceneName in self.scenes
+        self.on_air = sceneName
 
     # para os testes
     def sources(self, scene: str) -> list[str]:
@@ -206,6 +216,10 @@ class BroadcastTest(unittest.TestCase):
         self.pc, self.obs = Pc(), FakeObs()
         self.pc.names = set()
         self.messages: list[str] = []
+        self.notices = []
+        patch = mock.patch.object(Broadcast, "COVER_MS", 30)
+        patch.start()
+        self.addCleanup(patch.stop)
         self.start()
 
     def start(self) -> Broadcast:
@@ -215,6 +229,7 @@ class BroadcastTest(unittest.TestCase):
         self.link = FakeLink(self.obs)
         self.live = Broadcast(self.watcher, self.prefs, self.folder, link=self.link)
         self.live.message.connect(self.messages.append)
+        self.live.notice.connect(self.notices.append)
         return self.live
 
     def obs_open(self, is_open: bool = True):
@@ -345,6 +360,129 @@ class BroadcastTest(unittest.TestCase):
         del self.obs.scenes[TALK]
         self.link.event.emit("SceneListChanged", {})
         self.assertEqual((self.live.found.any_mounted, self.live.found.mounted), (True, False))
+
+    # ---------- a troca de tela ----------
+
+    def arrive(self, scene: str = ""):
+        """O OBS terminou a transição."""
+        self.obs.on_air = scene or self.obs.on_air
+        self.link.event.emit("CurrentProgramSceneChanged", {"sceneName": self.obs.on_air})
+
+    def told(self) -> tuple[str, str]:
+        return self.notices[-1].value, self.notices[-1].note
+
+    def show(self, key: str):
+        """Troca, e espera o aviso."""
+        count = len(self.notices)
+        self.live.show(key)
+        self.assertTrue(wait_for(lambda: len(self.notices) > count))
+
+    def test_show_says_what_is_missing(self):
+        self.show("pista")
+        self.assertEqual(self.told(), ("Na pista", "Monte as telas no OnTrack, em Transmissão"))
+        self.assertEqual((self.link.state, self.live.screen), (CLOSED, UNKNOWN))
+        self.mounted()
+        self.assertEqual(self.live.screen, OTHER)
+        self.obs_open(False)
+        self.show("pista")
+        self.assertEqual((self.told(), self.live.screen), (("Na pista", "Abra o OBS"), UNKNOWN))
+        with mock.patch.object(self.link, "set_open"):           # aberto, com o servidor desligado
+            self.obs_open()
+        self.show("pista")
+        self.assertIn("não respondeu", self.told()[1])
+        self.obs_open(False)
+        self.obs_open()
+        self.obs.RemoveScene(TRACK)
+        self.link.event.emit("SceneListChanged", {})
+        self.show("pista")
+        self.assertIn("Monte as telas", self.told()[1])
+        self.live.show("nada disso")
+        self.assertEqual(self.obs.on_air, "Minha cena")
+
+    def test_show(self):
+        self.mounted()
+        changes = []
+        self.live.changed.connect(lambda: changes.append(self.live.screen))
+        self.show("pista")                       # de uma cena sua: não há o que cobrir
+        self.assertEqual((self.obs.on_air, self.obs.pages, self.told()), (TRACK, [], ("Na pista", "")))
+        self.assertEqual(changes, [1])           # a tecla acende já, sem esperar a transição
+        self.arrive()
+        self.live.show("conversa")
+        self.assertEqual((self.obs.pages, self.obs.on_air, self.live.screen), (["ontrackSair"], TRACK, 3))
+        self.assertTrue(wait_for(lambda: self.obs.on_air == TALK))
+        self.show("conversa")
+        self.assertEqual(self.told(), ("Conversa", "Já está no ar"))
+        self.arrive("Minha cena")                # trocada no OBS
+        self.assertEqual(self.live.screen, OTHER)
+
+    def test_the_last_one_asked_wins(self):
+        self.mounted()
+        self.arrive(TRACK)
+        self.live.show("volto")
+        self.live.show("conversa")
+        self.assertTrue(wait_for(lambda: self.notices))
+        self.assertEqual((self.obs.on_air, self.obs.pages, len(self.notices)), (TALK, ["ontrackSair"], 1))
+
+    def test_a_refused_change(self):
+        self.mounted()
+        self.arrive(TRACK)
+        self.obs.refuse = "CallVendorRequest"    # um OBS sem o navegador: troca sem cobrir
+        self.show("volto")
+        self.assertEqual(self.obs.on_air, "OnTrack - Já volto")
+        self.arrive()
+        self.obs.refuse = "SetCurrentProgramScene"
+        self.show("pista")
+        self.assertEqual((self.told(), self.live.screen), (("Na pista", "O OBS não trocou de tela"), 2))
+        self.obs.refuse = ""
+        self.live._arrive.setInterval(200)       # o OBS não avisou que trocou
+        self.show("pista")
+        self.assertEqual(self.live.screen, 1)
+        self.assertTrue(wait_for(lambda: self.live.screen == 2))
+        self.live.show("conversa")               # e um que fecha no meio da troca
+        self.obs_open(False)
+        self.assertFalse(self.live._change.isActive() or self.live._arrive.isActive())
+        self.assertEqual(self.live.screen, UNKNOWN)
+
+    # ---------- a contagem ----------
+
+    def left(self) -> int | None:
+        """Quantos segundos faltam para entrar na pista."""
+        return round(self.live._green.remainingTime() / 1000) if self.live._green.isActive() else None
+
+    def test_the_countdown_goes_to_the_track(self):
+        with mock.patch.object(broadcast.time, "monotonic", lambda: self.now):
+            self.now = 1000.0
+            self.mounted()
+            self.arrive(START)
+            self.assertEqual(self.left(), 303)           # 5 min, e a luz verde
+            self.now += 100
+            self.live.set_value(COUNTDOWN.key, 10)       # precisou de mais tempo
+            self.assertEqual(self.left(), 503)
+            self.live.set_value(AUTO.key, 0)
+            self.assertEqual(self.left(), None)
+            self.live.set_value(AUTO.key, 1)
+            self.assertEqual(self.left(), 503)
+            self.link.event.emit("StreamStateChanged", {"outputActive": False, "outputState": "OBS_WEBSOCKET_OUTPUT_STARTING"})
+            self.assertEqual(self.left(), 503)
+            self.link.event.emit("StreamStateChanged", {"outputActive": True, "outputState": "OBS_WEBSOCKET_OUTPUT_STARTED"})
+            self.assertEqual(self.left(), 603)           # a live começou: a contagem também
+            self.now += 700
+            self.live.set_value(COUNTDOWN.key, 1)        # já passou: a luz verde aparece antes da troca
+            self.assertEqual(self.left(), 3)
+            self.arrive(TALK)                            # você já foi para outra
+            self.assertEqual(self.left(), None)
+            self.link.event.emit("StreamStateChanged", {"outputActive": True, "outputState": "OBS_WEBSOCKET_OUTPUT_STARTED"})
+            self.assertEqual(self.left(), None)
+            self.arrive(START)
+            self.assertEqual(self.left(), 63)
+            self.obs_open(False)
+            self.assertEqual(self.left(), None)
+            self.obs_open()                              # Começando já no ar: ninguém sabe desde quando
+            self.assertEqual((self.live.screen, self.left()), (0, None))
+        self.arrive(START)
+        self.live._green.start(0)
+        self.assertTrue(wait_for(lambda: self.obs.on_air == TRACK and self.notices))
+        self.assertEqual(self.told(), ("Na pista", "A contagem terminou"))
 
     def test_race(self):
         self.assertEqual(self.state()["corrida"], [])
@@ -530,6 +668,9 @@ WINDOW = textwrap.dedent("""
     page.link.field.setText("https://youtu.be/4t4AQ15yj1M")
     page.link.field.editingFinished.emit()
     out["good"] = [win.broadcast.live in page.link.note.text(), win.broadcast.live, win.broadcast.channel]
+    out["on_air"] = win.box_screen.on_air                # a tecla da button box
+    win.box_control.scene_asked.emit("conversa")
+    out["asked"] = [win.box_screen.on_air, fake.pages]
     win.close()
     out["left"] = win.broadcast.link.state
     print(json.dumps(out, ensure_ascii=False))
@@ -549,6 +690,8 @@ class WindowTest(unittest.TestCase):
             "mounted": [["Montado no OBS", "Montar de novo", "Na cena: Na pista"], "As cinco cenas estão no OBS."],
             "bad": ["Este não parece ser o link de uma live do YouTube.", ""],
             "good": [True, "4t4AQ15yj1M", "Meu canal"],
+            "on_air": 1,
+            "asked": [3, ["ontrackSair"]],
             "left": "fechado",
         })
         self.assertEqual(r.stderr.strip(), "")

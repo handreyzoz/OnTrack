@@ -6,7 +6,7 @@
 
 #include <Arduino.h>
 
-#define FW_VERSION "1.2.0"
+#define FW_VERSION "1.3.0"
 #define DEVICE_NAME "OnTrack Box"  // nome no Windows
 #define BOX_MODEL "box"            // diz ao app qual desenho usar
 

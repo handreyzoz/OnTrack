@@ -123,7 +123,7 @@ As telas da sua live no YouTube, prontas: o OnTrack cria cinco cenas no OBS, com
 1. No OBS, abra **Ferramentas**, **Configurações do servidor WebSocket**, marque **Ativar servidor WebSocket** e confirme.
 2. No OnTrack, abra **Transmissão**, escolha a câmera e o jogo entre as fontes que você já tem no OBS e clique em **Montar no OBS**.
 
-**A cada live:** cole o link dela no OnTrack, e o chat aparece nas telas. Para trocar de tela, troque de cena no OBS.
+**A cada live:** cole o link dela no OnTrack, e o chat aparece nas telas. Para trocar de tela, use a button box ou troque de cena no OBS.
 
 ![Transmissão, com o OBS montado](docs/transmissao.png)
 
@@ -131,6 +131,8 @@ As telas da sua live no YouTube, prontas: o OnTrack cria cinco cenas no OBS, com
 - **Na pista**, escolha o canto da câmera e do chat, e o que aparece. O OBS acompanha na hora.
 - **A captura automática** pega o jogo em tela cheia ou em janela sem borda. Se ela não pegar o seu, escolha uma captura que você já usa.
 - **Com o OnTrack fechado**, as telas continuam funcionando, com o nome do canal e o chat. Só o jogo, a pista e o carro somem do rodapé.
+- **Na button box**, aperte **MODO** e um dos botões 7 a 11, ou ponha as telas nas teclas da tela dela, onde um toque basta e a que está no ar fica acesa.
+- **A contagem** recomeça quando a live começa. No zero aparece a luz verde, e a tela Na pista entra sozinha. Isso precisa do OnTrack aberto e dá para desligar.
 - **No Já volto**, o microfone continua ligado: silencie no OBS.
 - **O chat** é a página do próprio YouTube com outro visual, sem precisar de login. Super Chat e novos membros ainda aparecem com o visual do YouTube, e se ele mudar a página, o visual pode precisar de uma atualização do OnTrack.
 
@@ -179,6 +181,7 @@ As peças, as ligações e o firmware estão em [`firmware/button-box/`](firmwar
 - **Ajustes**: força, rotação, efeitos, perfil e o brilho do aro e do iFlag, com − e +.
 
 As três primeiras abas funcionam até com o OnTrack fechado. Na aba **Tela** do app você escolhe o nome, o ícone e o que cada tecla faz, e a escolha fica gravada na placa.
+Uma tecla também pode trocar a tela da [transmissão no OBS](#transmissão-no-obs), com o OnTrack aberto.
 
 ![Aba Tela, com o editor das teclas](docs/box-tela.png)
 
@@ -187,6 +190,7 @@ Aperte de novo para voltar. Sem mexer por 10 segundos, ela volta sozinha.
 
 - **Com o carro na pista**, o toque não muda nenhum ajuste antes do MODO, para um esbarrão não mudar a força.
 - **Um perfil** só entra depois de confirmar.
+- **As telas da transmissão** ficam nos botões 7 a 11, e você pode mudar.
 - **O que mudar na base** vale na hora. Para continuar depois de desligar, use **Gravar na placa**.
 
 | Botões | Modo OnTrack |
@@ -209,6 +213,7 @@ em modo silencioso. O app fecha antes e abre de novo sozinho quando a instalaç�
 ## Compatibilidade
 - **Base**: feito e conferido com o firmware OpenFFBoard **v1.17**, modo FFB Wheel e driver TMC4671. Opções que o firmware não conhecer aparecem como "não disponível" em vez de quebrar. Configurações de hardware (motor, encoder, PID, calibração) continuam no configurador oficial.
 - **Aro OnTrack**: para atualizar pelo app, o aro precisa do firmware 2.6.0 ou mais novo. Com um mais antigo, grave uma vez com o ST-Link. A partir do 2.7.0, ele esconde do jogo as combinações usadas como atalho, e a partir do 2.8.0 tem todas as animações de espera. No iFlag, elas chegam no 1.1.0, e a da OnTrack, no 1.2.0.
+- **Button box OnTrack**: as teclas que trocam a tela da transmissão pedem o firmware 1.3.0. Atualize na aba **Firmware** dela.
 
 ## Identidade visual
 Logo, ícone, cores, tela de início e animação ficam em [`marca/`](marca/README.md).

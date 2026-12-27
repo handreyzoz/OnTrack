@@ -16,7 +16,8 @@ from PySide6.QtWidgets import QApplication
 
 from ontrack import box_control, box_keys, devices, settings
 from ontrack.board import CONNECTED, Board
-from ontrack.box_control import DEFAULTS, LIGHTS, NOTHING, TUNE, BoxControl
+from ontrack.box_control import DEFAULTS, LIGHTS, NOTHING, SCENE, TUNE, BoxControl
+from ontrack.broadcast.scenes import SCREENS
 from ontrack.devices import box, hid_link, iflag, rim
 from ontrack.devices.app_link import AppLink
 from ontrack.devices.box import BoxDevice
@@ -51,7 +52,7 @@ class FakeBox(FakeRim):
     def __init__(self, **config):
         super().__init__()
         self.config = {"encms": 50, "debounce": 5, "back": 10, "bright": 80, **config}
-        self.info = {"fw": "1.2.0", "model": "box", "name": "OnTrack Box", "buttons": 18, "encoders": 2, "screen": 1, "keys": 18,
+        self.info = {"fw": "1.3.0", "model": "box", "name": "OnTrack Box", "buttons": 18, "encoders": 2, "screen": 1, "keys": 18, "scenes": 5,
                      "boot": 1}
         self.keys = list(box_keys.DEFAULTS)
 
@@ -109,8 +110,11 @@ class SourceTest(unittest.TestCase):
     def test_screen_keys(self):
         header, code = source("keys.h"), source("keys.cpp")
         kinds = re.findall(r"^  KEY_(\w+),", header, re.M)
-        self.assertEqual(kinds, ["NONE", "GAME", "KEYBOARD", "MEDIA", "TUNE"])
-        self.assertEqual((box_keys.NOTHING, box_keys.GAME, box_keys.KEYBOARD, box_keys.MEDIA, box_keys.TUNE), tuple(range(5)))
+        self.assertEqual(kinds, ["NONE", "GAME", "KEYBOARD", "MEDIA", "TUNE", "SCENE"])
+        self.assertEqual((box_keys.NOTHING, box_keys.GAME, box_keys.KEYBOARD, box_keys.MEDIA, box_keys.TUNE, box_keys.SCENE), tuple(range(6)))
+        self.assertIn(f"SCENE_COUNT = {len(SCREENS)};", header)
+        for key in box_keys.SCENE_KEYS:          # o nome da tela cabe na tecla, e o ícone existe na placa
+            self.assertEqual((box_keys.clean_name(key.name), key.icon in box_icons.ICONS), (key.name, True))
         rows = re.findall(r'\{"(\w+)", KEY_(\w+), (\w+), "([^"]+)"\}', code)
         self.assertEqual([box_keys.ScreenKey(icon, kinds.index(kind), int(value, 0), name) for icon, kind, value, name in rows],
                          list(box_keys.DEFAULTS))
@@ -394,10 +398,14 @@ class BoxControlTest(Rig):
 
     def test_buttons_do_what_was_chosen_for_them(self):
         self.plug(self.box, self.rim)
-        self.assertEqual([self.control.action(n) for n in (2, 7, 12)], [TUNE + "rotacao", NOTHING, LIGHTS])
+        self.assertEqual([self.control.action(n) for n in (2, 7, 12)], [TUNE + "rotacao", SCENE + "inicio", LIGHTS])
         self.assertTrue(set(DEFAULTS.values()) <= {key for key, _ in self.control.choices()})
         self.assertEqual(self.use(2).value, "Rotação")
-        self.assertIn("Sem função", self.use(7).note)
+        asked = []
+        self.control.scene_asked.connect(asked.append)
+        self.use(7, 8, 9, 10, 11, notices=0)
+        self.assertTrue(wait_for(lambda: len(asked) == 5))
+        self.assertEqual(asked, [s.key for s in SCREENS])
         self.store.profiles = [Profile("Drift", rim={"bright": 70})]
         self.assertIn((PROFILE + "Drift", "Usar o perfil: Drift"), self.control.choices())
         self.store.set_button(7, PROFILE + "Drift")
@@ -546,6 +554,20 @@ WINDOW = textwrap.dedent("""
         choose(page.kind_combo, "Ajuste do OnTrack")
         choose(page.value_combo, "Perfil")
         see(12)
+        choose(page.kind_combo, "Tela da transmissão")   # com o nome e o ícone dela
+        see(12)
+        choose(page.value_combo, "Já volto")
+        see(12)
+        page.name_edit.setText("")
+        QTest.keyClicks(page.name_edit, "Pausa")
+        choose(page.value_combo, "Conversa")             # o nome escolhido fica
+        see(12)
+        shot("tela_cena")
+        fake.info.pop("scenes")
+        fake.say({"info": fake.info})
+        wait(lambda: not win.box.has_scene_keys)
+        at = page.kind_combo.findData(5)
+        seen.append([page.kind_combo.itemText(at), page.kind_combo.model().item(at).isEnabled()])
         choose(page.kind_combo, "Botão do jogo")         # o primeiro livre: o 23 era da tecla que mudou
         see(12)
         choose(page.kind_combo, "Nada")
@@ -611,8 +633,12 @@ SCREEN = [
     ["Atalhos, tecla 1", "rec", 3, 0xCD, "Gravar", "Vale para o "],
     ["Atalhos, tecla 1", "rec", 3, 0xB5, "Gravar", "Vale para o "],
     ["Atalhos, tecla 1", "rec", 4, 3, "Gravar", "Abre este aj"],
-    ["Atalhos, tecla 1", "rec", 1, 23, "Gravar", "No jogo, abr"],
-    ["Atalhos, tecla 1", "", 0, 0, "Gravar", "O lugar dela"],
+    ["Atalhos, tecla 1", "timer", 5, 0, "Começando", "Põe esta tel"],
+    ["Atalhos, tecla 1", "pause", 5, 2, "Já volto", "Põe esta tel"],
+    ["Atalhos, tecla 1", "pause", 5, 3, "Pausa", "Põe esta tel"],
+    ["Tela da transmissão (atualize o firmware)", False],
+    ["Atalhos, tecla 1", "pause", 1, 23, "Pausa", "No jogo, abr"],
+    ["Atalhos, tecla 1", "", 0, 0, "Pausa", "O lugar dela"],
     ["Ajustes", False, False],
 ]
 
@@ -632,11 +658,11 @@ class WindowTest(unittest.TestCase):
             "mode": ["Com o jogo", "Com o OnTrack"],
             "notice": ["Modo OnTrack", "Força"],
             "rows": ["Ajustar: Força", "Ajustar: Rotação", "Ajustar: Efeitos", "Ajustar: Perfil", "Ajustar: Brilho do aro",
-                     "Ajustar: Brilho do iFlag", *["Nada"] * 5, "Apagar e acender as luzes"],
+                     "Ajustar: Brilho do iFlag", *(f"Transmissão: {s.name}" for s in SCREENS), "Apagar e acender as luzes"],
             "saved": {"7": "perfil:Drift"},
             "renamed": "Usar o perfil: Chuva",
             "preview": "Modo OnTrack",
-            "firmware": ["O box está em dia", "1.2.0"],
+            "firmware": ["O box está em dia", "1.3.0"],
             "screen": SCREEN,
             "closed": [True, 0],
         })

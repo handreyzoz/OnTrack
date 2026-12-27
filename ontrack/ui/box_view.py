@@ -107,7 +107,7 @@ class ControlPage(Page):
         lay.setSpacing(4)
         lay.addWidget(label("O que cada botão faz", "cardTitle"))
         lay.addWidget(label("Ajustar deixa aquele ajuste pronto no encoder 2, sem precisar procurar com o 1. Luzes apagadas voltam quando o "
-                            "jogo fecha.", "cardHelp", wrap=True))
+                            "jogo fecha. As telas da transmissão são as que você montou no OBS, em Transmissão.", "cardHelp", wrap=True))
         lay.addSpacing(8)
         grid = QGridLayout()
         grid.setHorizontalSpacing(12)

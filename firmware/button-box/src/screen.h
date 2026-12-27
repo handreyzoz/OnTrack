@@ -36,6 +36,10 @@ void screenText(uint8_t slot, const char* text);
 void screenPage(const PageState& page);
 void screenKeyChanged(uint8_t index);
 
+// A tela da transmissão que está no ar, de 0 a 4: a tecla dela fica acesa
+constexpr int8_t SCENE_OTHER = -1, SCENE_UNKNOWN = -2;  // outra cena do OBS; sem o OBS: as teclas de tela ficam apagadas
+void screenScene(int8_t scene);
+
 // Chamar sempre. `pc`: ligada a um PC acordado; sem ele, só o logo. `mode`: no modo OnTrack, e `own`, os botões que são dele.
 // `backMs`: sem mexer nos Ajustes por esse tempo, a tela volta para as teclas. 0 não volta.
 void screenTick(uint32_t now, bool pc, bool app, bool mode, uint32_t own, uint32_t backMs);

@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QLineEdit, QMessageBox,
 from .. import box_keys
 from ..board import CONNECTED
 from ..box_control import BoxControl
-from ..box_keys import GAME, GAME_BUTTONS, KEYBOARD, KEYS_IN_PAGE, MEDIA, NOTHING, PAGES, TUNE, ScreenKey
+from ..box_keys import GAME, GAME_BUTTONS, KEYBOARD, KEYS_IN_PAGE, MEDIA, NOTHING, PAGES, SCENE, SCENE_KEYS, TUNE, ScreenKey
 from ..devices import box
 from ..devices.box import BoxDevice
 from . import box_icons, icons, theme
@@ -20,12 +20,15 @@ from .screen_picture import TUNES_TAB, ScreenPicture
 from .shortcuts_page import MODIFIERS
 from .widgets import FlowLayout, SettingCard, card, label
 
-KINDS = ((GAME, "Botão do jogo"), (KEYBOARD, "Tecla do teclado"), (MEDIA, "Música e volume"), (TUNE, "Ajuste do OnTrack"), (NOTHING, "Nada"))
+KINDS = ((GAME, "Botão do jogo"), (KEYBOARD, "Tecla do teclado"), (MEDIA, "Música e volume"), (TUNE, "Ajuste do OnTrack"),
+         (SCENE, "Tela da transmissão"), (NOTHING, "Nada"))
 HELP = {
     GAME: "No jogo, abra a configuração dos controles, escolha a função e toque nesta tecla.",
     KEYBOARD: "Chega como se fosse do seu teclado: ao jogo e a quem tem atalho global, como o OBS e o Discord.",
     MEDIA: "Vale para o programa que estiver tocando e para o volume do Windows.",
     TUNE: "Abre este ajuste na tela, na aba Ajustes. Só funciona com o OnTrack aberto.",
+    SCENE: "Põe esta tela no ar no OBS, também com o carro na pista, e fica acesa enquanto ela estiver. Precisa do OnTrack aberto e das "
+            "cenas montadas em Transmissão.",
     NOTHING: "O lugar dela fica vazio na tela.",
 }
 
@@ -101,7 +104,7 @@ class ScreenPage(Page):
         self.kind_combo.activated.connect(lambda _: self._choose_kind(self.kind_combo.currentData()))
         form.addWidget(self.kind_combo)
         self.value_combo = self._make_combo("Qual")
-        self.value_combo.activated.connect(lambda _: self._change(value=self.value_combo.currentData()))
+        self.value_combo.activated.connect(lambda _: self._choose_value(self.value_combo.currentData()))
         form.addWidget(self.value_combo)
         self.keyboard = QWidget()
         row = QHBoxLayout(self.keyboard)
@@ -183,8 +186,21 @@ class ScreenPage(Page):
             self.refresh()
         elif kind == KEYBOARD:
             self.capture(True)           # só muda quando a tecla for apertada
+        elif kind == SCENE:
+            used = {k.value for k in self.device.keys.values() if k.kind == SCENE}
+            self._put(next((k for k in SCENE_KEYS if k.value not in used), SCENE_KEYS[0]))
         else:
             self._change(kind=kind, value={GAME: self._free_button(), MEDIA: 0xCD}.get(kind, 0))
+
+    def _choose_value(self, value: int):
+        old = self.key
+        if old and old.kind == SCENE and old == SCENE_KEYS[old.value]:       # o nome e o ícone ainda são os da tela
+            self._put(SCENE_KEYS[value])
+        else:
+            self._change(value=value)
+
+    def _put(self, key: ScreenKey):
+        self.device.set_key(self.index, key)
 
     # ---------- botões do jogo ----------
 
@@ -208,6 +224,8 @@ class ScreenPage(Page):
             return [(text, value) for value, text in box_keys.MEDIA_NAMES.items()]
         if key.kind == TUNE:
             return [(tune.name, i) for i, tune in enumerate(self.control.tunes)]
+        if key.kind == SCENE:
+            return [(k.name, k.value) for k in SCENE_KEYS]
         return []
 
     # ---------- o que aparece ----------
@@ -235,6 +253,9 @@ class ScreenPage(Page):
             return
         if box_keys.clean_name(self.name_edit.text()) != key.name:       # sem mexer no que está sendo escrito
             self.name_edit.setText(key.name)
+        at, able = self.kind_combo.findData(SCENE), self.device.has_scene_keys
+        self.kind_combo.setItemText(at, dict(KINDS)[SCENE] + ("" if able else " (atualize o firmware)"))
+        self.kind_combo.model().item(at).setEnabled(able)
         kind = KEYBOARD if self.capturing else key.kind
         self.kind_combo.setCurrentIndex(self.kind_combo.findData(kind))
         values = [] if self.capturing else self._values(key)

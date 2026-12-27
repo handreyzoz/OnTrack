@@ -63,6 +63,7 @@ static void sendInfo() {
   if (lcdFound()) {
     info["screen"] = 1;
     info["keys"] = KEY_COUNT;
+    info["scenes"] = SCENE_COUNT;
   }
   if (const uint32_t boot = updateBootVersion()) info["boot"] = boot;
   sendJson(doc);
@@ -188,6 +189,11 @@ static void handleMessage(const char* line) {
     known = true;
     const JsonArray p = doc["page"];
     screenPage({p[0] | (uint8_t)PAGE_TUNES, p[1] | (int8_t)-1, (p[2] | 0) != 0, p[3] | (int16_t)0});
+  }
+
+  if (doc["scene"].is<int>()) {  // a tela da transmissão que está no ar, também sem resposta
+    known = true;
+    screenScene(doc["scene"].as<int8_t>());
   }
 
   if (!known) sendWord("erro", "desconhecido");
