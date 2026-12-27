@@ -219,7 +219,7 @@ class WindowTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout.strip().splitlines()[-1]), {
             "cards": [k.name for k in devices.KNOWN],
-            "nav": ["inicio", "jogos", *(k.key for k in devices.KNOWN)],
+            "nav": ["inicio", "jogos", "transmissao", *(k.key for k in devices.KNOWN)],
             "off": ["iFlag OnTrack", "Ligue o seu iFlag", True],
             "leds": [True, True, False],
             "color": [255, 80, 0],
