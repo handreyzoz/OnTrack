@@ -1,4 +1,4 @@
-"""Conversa com o aro e o iFlag pelo canal do OnTrack (firmware/aro-usb/PROTOCOLO.md).
+"""Conversa com o aro, o iFlag e a button box pelo canal do OnTrack (firmware/aro-usb/PROTOCOLO.md).
 
 É o mesmo canal que a aba do aro no SimHub usa: os dois podem ficar abertos juntos.
 """
@@ -80,6 +80,7 @@ class AppLink(hid_link.HidLink):
         self._lock = threading.Lock()
         self._sets: dict[str, int] = {}
         self._lines: list[str] = []
+        self._shows: dict[str, str] = {}
 
     # ---------- na thread da tela ----------
 
@@ -98,6 +99,17 @@ class AppLink(hid_link.HidLink):
         with self._lock:
             self._lines = [text for text in self._lines if not text.startswith('{"hide"')] + [line]
 
+    def here(self, on: bool):
+        """Só a button box: o app está aberto e obedece aos botões dela, ou está fechando."""
+        with self._lock:
+            self._lines = [text for text in self._lines if not text.startswith('{"app"')] + ['{"app":%d}' % on]
+
+    def show(self, key: str, line: str):
+        """Só a button box: um pedaço da tela ou uma tecla dela. Se o anterior do mesmo `key` ainda não saiu, este vai no lugar."""
+        with self._lock:
+            self._shows.pop(key, None)
+            self._shows[key] = line
+
     def request_update(self):
         """Ele grava os ajustes, sai do USB e volta no modo de atualização."""
         with self._lock:
@@ -108,6 +120,7 @@ class AppLink(hid_link.HidLink):
     def _opened(self):
         with self._lock:
             self._sets.clear()
+            self._shows.clear()
             self._lines[:] = HELLO
 
     def _talk(self, channel, tell, stop: threading.Event):
@@ -118,6 +131,7 @@ class AppLink(hid_link.HidLink):
             now = time.monotonic()
             if now - sent >= SEND_PERIOD_S and self._send_pending(channel):
                 sent = now
+            self._send_shows(channel)      # sem esperar: a tela tem que acompanhar o dedo
             data = channel.read(REPORT_SIZE, READ_MS)
             if data:
                 heard = now
@@ -126,6 +140,13 @@ class AppLink(hid_link.HidLink):
             elif now - heard > SILENCE_S:
                 raise OSError("parou de responder")
         self._send_pending(channel)        # o último ajuste, se o app fechou logo depois dele
+
+    def _send_shows(self, channel):
+        with self._lock:
+            lines, self._shows = list(self._shows.values()), {}
+        for line in lines:
+            if channel.write(report(line)) < 0:
+                raise OSError("não aceitou os dados")
 
     def _send_pending(self, channel) -> bool:
         with self._lock:

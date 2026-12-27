@@ -1,4 +1,4 @@
-"""O que as telas do aro e do iFlag têm em comum: a aba do firmware e o que aparece durante a atualização."""
+"""O que as telas do aro, do iFlag e da button box têm em comum: a aba do firmware e o que aparece durante a atualização."""
 
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QMessageBox, QProgressBar, QPushButton, QVBoxLayout
@@ -57,7 +57,7 @@ class FirmwarePage(Page):
         self.result_lbl = label("", wrap=True)
         lay.addWidget(self.result_lbl)
         self.body.addWidget(box)
-        self.body.addWidget(label(f"Leva uns 5 segundos, e nesse tempo o {self.noun} some do jogo: atualize com o jogo fechado. Se o cabo "
+        self.body.addWidget(label(f"Leva de 5 a 10 segundos, e nesse tempo o {self.noun} some do jogo: atualize com o jogo fechado. Se o cabo "
                                   "soltar no meio, ligue de novo e repita.", "faint", wrap=True))
         self.body.addStretch()
         device.changed.connect(self._refresh)
@@ -67,7 +67,7 @@ class FirmwarePage(Page):
     def _texts(self) -> tuple[str, str]:
         u, d = self.update_, self.device
         if u.phase == WRITING:
-            return f"Atualizando: {u.percent}%", f"Não tire o cabo do {self.noun}. Os LEDs dele enchem de verde."
+            return f"Atualizando: {u.percent}%", f"Não tire o cabo do {self.noun}. {d.known.writing}"
         if u.phase == RETURNING:
             return f"Reiniciando o {self.noun}…", f"Já está gravado. Falta o {self.noun} voltar."
         if u.waiting:

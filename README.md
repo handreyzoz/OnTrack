@@ -6,11 +6,11 @@
 </p>
 <p align="center">Central dos seus equipamentos de sim racing</p>
 
-O OnTrack é um app para Windows que reúne a base, os aros e o iFlag do simulador num lugar só.
+O OnTrack é um app para Windows que reúne a base, os aros, o iFlag e a button box do simulador num lugar só.
 Ligue um equipamento no USB e ele aparece sozinho, com foto, estado e telas próprias.
 Abra um jogo e o OnTrack também reconhece: mostra a telemetria ao vivo, acende o aro e o iFlag e aplica o perfil daquele jogo.
 
-![Início, com a base, os aros e o iFlag](docs/inicio.png)
+![Início, com a base, os aros, o iFlag e a button box](docs/inicio.png)
 
 | Equipamento | O que dá para fazer |
 |---|---|
@@ -18,6 +18,7 @@ Abra um jogo e o OnTrack também reconhece: mostra a telemetria ao vivo, acende 
 | **Aro OnTrack** ([projeto próprio](firmware/aro-usb/README.md), com STM32) | botões ao vivo, LEDs e atualização do firmware |
 | **Pokornyi F499 e HYP-R** | reconhecimento e teste de botões, só leitura |
 | **iFlag OnTrack** ([projeto próprio](firmware/iflag/README.md), com STM32) | brilho, espera, posição da imagem, teste e atualização do firmware |
+| **Button box OnTrack** ([projeto próprio](firmware/button-box/README.md), com STM32) | tela de toque com teclas à sua escolha, os ajustes do OnTrack sem sair do jogo e atualização do firmware |
 
 ## Base OpenFFBoard
 O app não substitui o firmware da placa: conversa com ela pelo mesmo protocolo USB do configurador oficial,
@@ -146,13 +147,38 @@ Durante o jogo, as imagens são do OnTrack ou do SimHub (veja [Jogos](#jogos)).
 |---|---|
 | ![LEDs do iFlag](docs/iflag-leds.png) | ![Posição da imagem no iFlag](docs/iflag-posicao.png) |
 
+## Button box OnTrack
+Caixa de botões USB com tela de toque: 12 botões, 2 encoders e o botão **MODO**, feita com uma placa STM32_F4VE.
+As peças, as ligações e o firmware estão em [`firmware/button-box/`](firmware/button-box/README.md).
+
+![As quatro abas da tela: Carro, Boxes, Atalhos e Ajustes](docs/box-telas.png)
+
+- **Carro e Boxes**: doze teclas que o jogo vê como botões do controle. No jogo, escolha a função e toque na tecla.
+- **Atalhos**: gravar, foto, microfone, música e volume. Chegam ao PC como as teclas de um teclado, então valem também para o OBS e o Discord.
+- **Ajustes**: força, rotação, efeitos, perfil e o brilho do aro e do iFlag, com − e +.
+
+As três primeiras abas funcionam até com o OnTrack fechado. Na aba **Tela** do app você escolhe o nome, o ícone e o que cada tecla faz, e a escolha fica gravada na placa.
+
+![Aba Tela, com o editor das teclas](docs/box-tela.png)
+
+**O botão MODO** faz os botões e os encoders comandarem o OnTrack, e o jogo não vê nada: o encoder 1 escolhe o ajuste e o 2 muda o valor, com um aviso por cima do jogo.
+Aperte de novo para voltar. Sem mexer por 10 segundos, ela volta sozinha.
+
+- **Com o carro na pista**, o toque não muda nenhum ajuste antes do MODO, para um esbarrão não mudar a força.
+- **Um perfil** só entra depois de confirmar.
+- **O que mudar na base** vale na hora. Para continuar depois de desligar, use **Gravar na placa**.
+
+| Botões | Modo OnTrack |
+|---|---|
+| ![Botões da button box](docs/box-botoes.png) | ![O que cada botão faz no modo OnTrack](docs/box-modo.png) |
+
 ## Instalar
 Baixe o `OnTrack-Setup.exe` do último release, na página **Releases** do repositório, e execute.
 Depois disso, o botão **Atualizar app**, no pé da barra lateral, traz as versões novas.
 
 Feche o configurador oficial do OpenFFBoard antes de abrir este: só um programa pode usar a porta da placa por vez.
 
-Para ver o app sem ter os equipamentos, abra com `OnTrack.exe --demo`: a base, o aro e o iFlag OnTrack são simulados.
+Para ver o app sem ter os equipamentos, abra com `OnTrack.exe --demo`: a base, o aro, o iFlag e a button box OnTrack são simulados.
 
 ## Atualizações
 O botão **Atualizar app** consulta o último *release* do GitHub (sem login, então o repositório precisa ser público),

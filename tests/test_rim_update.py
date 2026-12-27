@@ -1,3 +1,4 @@
+import itertools
 import json
 import os
 import re
@@ -173,7 +174,8 @@ class FakeUsb:
 class FirmwareFileTest(unittest.TestCase):
     def test_bundled_firmware_is_whole_and_is_the_one_in_the_repository(self):
         for known, folder, built in ((devices.RIM, "aro-usb", "simhub/firmware/aro.bin"),
-                                     (devices.IFLAG, "iflag", ".pio/build/bluepill/firmware.bin")):
+                                     (devices.IFLAG, "iflag", ".pio/build/bluepill/firmware.bin"),
+                                     (devices.BOX, "button-box", ".pio/build/f407/firmware.bin")):
             bundled = firmware.read(firmware.bundled_path(known), known.magic)
             self.assertIsNotNone(bundled, folder)
             with open(os.path.join(ROOT, "firmware", folder, "src", "config.h"), encoding="utf-8") as f:
@@ -190,7 +192,7 @@ class FirmwareFileTest(unittest.TestCase):
         for bad in (b"", b"OTA1", bytes(flipped), good[:-4], good + b"\0" * 4, bootloader, bytes(5000)):
             self.assertIsNone(firmware.parse(bad, devices.RIM.magic))
         self.assertIsNone(firmware.read("nao-existe.bin", devices.RIM.magic))
-        for own, other in (devices.OWN, devices.OWN[::-1]):        # o firmware de um não serve no outro
+        for own, other in itertools.permutations(devices.OWN, 2):  # o firmware de um não serve no outro
             self.assertIsNone(firmware.read(firmware.bundled_path(own), other.magic))
 
 

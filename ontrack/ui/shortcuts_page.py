@@ -13,7 +13,7 @@ from .overlay import Overlay
 from .pages import Page
 from .widgets import card, label
 
-_MODIFIERS = (Qt.Key.Key_Control, Qt.Key.Key_Shift, Qt.Key.Key_Alt, Qt.Key.Key_AltGr, Qt.Key.Key_Meta)
+MODIFIERS = (Qt.Key.Key_Control, Qt.Key.Key_Shift, Qt.Key.Key_Alt, Qt.Key.Key_AltGr, Qt.Key.Key_Meta)
 
 
 class ShortcutRow(QWidget):
@@ -210,7 +210,7 @@ class ShortcutsPage(Page):
             super().keyPressEvent(e)
         elif e.key() == Qt.Key.Key_Escape:
             self.shortcuts.cancel()
-        elif e.key() not in _MODIFIERS and e.nativeVirtualKey():
+        elif e.key() not in MODIFIERS and e.nativeVirtualKey():
             key = Key.from_event(e.nativeVirtualKey(), e.modifiers())
             if key.allowed:
                 self.shortcuts.bind(action, key)

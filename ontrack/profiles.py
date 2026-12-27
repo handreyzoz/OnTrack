@@ -10,6 +10,7 @@ from .board import CONNECTED, Board
 from .devices import rim
 
 VERSION = 1
+PROFILE = "perfil:"      # a função de um botão da button box que usa um perfil: isto e o nome dele
 
 
 @dataclass
@@ -63,6 +64,7 @@ class ProfileStore:
         self.active: str | None = None
         self.games: dict[str, str] = {}          # Game.key: nome do perfil que entra quando o jogo abre
         self.cars: dict[str, dict[str, int]] = {}        # Game.key: a rotação de cada carro
+        self.buttons: dict[str, str] = {}        # número do botão da button box: a função dele (box_control.py)
         self.load()
 
     def load(self):
@@ -77,12 +79,15 @@ class ProfileStore:
         self.games = {k: v for k, v in games.items() if self.get(v)} if isinstance(games, dict) else {}
         cars = data.get("cars")
         self.cars = {k: _rotations(v) for k, v in cars.items()} if isinstance(cars, dict) else {}
+        buttons = data.get("buttons")
+        self.buttons = {k: v for k, v in buttons.items() if isinstance(v, str)} if isinstance(buttons, dict) else {}
 
     def save(self):
         os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"version": VERSION, "active": self.active, "games": self.games, "cars": self.cars,
+                       "buttons": self.buttons,
                        "profiles": [p.to_json() for p in self.profiles]}, f, ensure_ascii=False, indent=2)
         os.replace(tmp, self.path)
 
@@ -116,6 +121,14 @@ class ProfileStore:
         return self.put(name, board.values if board.state == CONNECTED else {},
                         rim_device.profile_values() if rim_device.state == CONNECTED else {})
 
+    def apply(self, name: str, board: Board, rim_device: rim.RimDevice):
+        """O contrário do capture: manda o perfil para o que estiver ligado."""
+        p = self.get(name)
+        if board.state == CONNECTED and p.values:
+            board.apply(p.values)
+        rim_device.apply(p.rim)
+        self.set_active(name)
+
     def for_game(self, key: str) -> Profile | None:
         return self.get(self.games.get(key, ""))
 
@@ -124,6 +137,10 @@ class ProfileStore:
         self.games.pop(key, None)
         if name:
             self.games[key] = name
+        self.save()
+
+    def set_button(self, number: int, action: str):
+        self.buttons[str(number)] = action
         self.save()
 
     def set_car(self, key: str, car: str, rotation: int | None):
@@ -142,6 +159,7 @@ class ProfileStore:
         if self.active == old:
             self.active = new
         self.games = {k: new if v == old else v for k, v in self.games.items()}
+        self.buttons = {k: PROFILE + new if v == PROFILE + old else v for k, v in self.buttons.items()}
         self.save()
         return True
 
@@ -150,6 +168,7 @@ class ProfileStore:
         if self.active == name:
             self.active = None
         self.games = {k: v for k, v in self.games.items() if v != name}
+        self.buttons = {k: "" if v == PROFILE + name else v for k, v in self.buttons.items()}
         self.save()
 
     def set_active(self, name: str | None):

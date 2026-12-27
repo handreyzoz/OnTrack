@@ -9,6 +9,10 @@
 static constexpr uint32_t CRC_AT = offsetof(ImageHeader, crc);
 static constexpr uint32_t DATA_MAX = 56;
 
+#ifndef RAM_END
+#define RAM_END 0x20005000  // os 20 KB da Blue Pill; outra placa muda no platformio.ini
+#endif
+
 // O primeiro 1 KB tem o cabeçalho e só vai para a flash no fim, com o resto já conferido. Se o cabo soltar no meio,
 // o que ficou não passa na conferência e o aro volta para cá.
 static uint8_t first[ROM_PAGE] __attribute__((aligned(4)));
@@ -17,7 +21,7 @@ static bool valid = false, checked = false;
 
 static bool headerOk(const ImageHeader& h) {
   return h.magic == APP_MAGIC && h.size > ROM_PAGE && h.size <= APP_MAX && h.size % 4 == 0 &&
-         h.stack > 0x20000000 && h.stack <= 0x20005000 &&
+         h.stack > 0x20000000 && h.stack <= RAM_END &&
          (h.reset & 1) && h.reset > APP_START && h.reset < APP_START + h.size;
 }
 

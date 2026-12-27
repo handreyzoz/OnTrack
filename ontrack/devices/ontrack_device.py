@@ -1,4 +1,4 @@
-"""O que o aro e o iFlag têm em comum: os dois usam o firmware deste repositório.
+"""O que o aro, o iFlag e a button box têm em comum: os três usam o firmware deste repositório.
 
 Os ajustes moram no equipamento: mudar um aqui manda para ele, e a resposta dele atualiza a tela. Ele
 grava sozinho. Para os cartões de ajuste, oferece o mesmo que o Board: values, missing, info, state e
@@ -41,6 +41,7 @@ class OnTrackDevice(Device):
     info_changed = Signal()               # firmware, quantidade de botões...
     simhub_changed = Signal(bool)         # o SimHub ou o OnTrack (lights.py) começou ou parou de mandar cores
     test_started = Signal()
+    pressed_changed = Signal(int)         # os botões apertados, com o bit 0 no botão 1
 
     def __init__(self, known: OwnKnown, demo_link, parent: QObject | None = None, link=None, update_link=None):
         """`demo_link`, `link` e `update_link` criam os canais: o simulado, o de verdade e o de gravação."""
@@ -57,6 +58,7 @@ class OnTrackDevice(Device):
         self.missing: set[str] = set()
         self.info: dict = {}
         self.simhub = False
+        self.pressed = 0
         self.update = FirmwareUpdate(self, update_link)
         self.update.changed.connect(self.changed)
 
@@ -118,6 +120,7 @@ class OnTrackDevice(Device):
         self.info.clear()
         self._edited.clear()
         self._set_simhub(False)
+        self._set_pressed(0)
 
     def _refresh_state(self):
         state = CONNECTED if self.info and self.values else CONNECTING if self._link else DISCONNECTED
@@ -160,6 +163,13 @@ class OnTrackDevice(Device):
 
     def _read_state(self, state: dict):
         self._set_simhub(state.get("simhub") is True)
+        if isinstance(state.get("btn"), int):
+            self._set_pressed(state["btn"])
+
+    def _set_pressed(self, pressed: int):
+        if pressed != self.pressed:
+            self.pressed = pressed
+            self.pressed_changed.emit(pressed)
 
     def _set_simhub(self, on: bool):
         if on != self.simhub:

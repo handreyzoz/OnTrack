@@ -376,13 +376,9 @@ class ProfilesPage(Page):
         self.profile_applied.emit(name)
 
     def _apply(self, name: str):
-        p = self.store.get(name)
-        if not p:
+        if not self.store.get(name):
             return
-        if self.board.state == CONNECTED and p.values:
-            self.board.apply(p.values)
-        self.rim.apply(p.rim)
-        self.store.set_active(name)
+        self.store.apply(name, self.board, self.rim)
         self.rebuild()
         self.profile_applied.emit(name)
 

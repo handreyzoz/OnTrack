@@ -33,6 +33,7 @@ SPOTTER = Param("luzes", "spotter", "Carro do lado", "Quando há um carro do seu
                 kind=TOGGLE)
 
 NEUTRAL_S = 0.4          # em cada troca, a marcha passa um instante pelo neutro: ele só aparece se durar
+OFF_BAR, OFF_PANEL = light_art.BLACK * len(light_art.BAR), light_art.BLACK * light_art.SIDE ** 2
 GRACE_S = 1.5            # ao largar os LEDs, o equipamento demora um pouco para avisar que ninguém está mandando
 
 
@@ -71,12 +72,13 @@ class Lights(PrefSettings):
         self.rim, self.iflag = self.lamps = Lamp(rim), Lamp(iflag)
         self.bar: bytes | None = None    # o desenho de agora, mesmo sem o equipamento ligado
         self.panel: bytes | None = None
+        self.dark = False                # apagadas de propósito, até o jogo fechar
         self._gear, self._neutral_at = 0, 0.0
         self._flag, self._flag_at = "", 0.0
         self._match = MatchArt()
         self._later = QTimer(self, singleShot=True, interval=round(GRACE_S * 1000) + 100, timeout=self.refresh)
         watcher.ticked.connect(self._draw)
-        watcher.game_changed.connect(lambda _: self._draw(changed=True))
+        watcher.game_changed.connect(self._on_game)
         watcher.simhub_changed.connect(lambda _: self.refresh())
         for lamp in self.lamps:
             lamp.device.state_changed.connect(lambda _: self.refresh())
@@ -128,6 +130,15 @@ class Lights(PrefSettings):
 
     # ---------- o desenho ----------
 
+    def set_dark(self, on: bool):
+        """Apaga tudo sem largar os LEDs: largados, eles mostrariam a animação de espera."""
+        self.dark = on
+        self._draw(changed=True)
+
+    def _on_game(self, _):
+        self.dark = False
+        self._draw(changed=True)
+
     def _draw(self, changed: bool = False):
         """Chamado a cada leitura da telemetria, porque as bandeiras se mexem mesmo com o carro parado."""
         t, now = self.watcher.telemetry, time.monotonic()
@@ -144,6 +155,8 @@ class Lights(PrefSettings):
             shift = self.values[SHIFT.key]
             bar = light_art.bar(t, self.values[FIRST.key], shift, now)
             panel = light_art.panel(t, self._gear, now - self._flag_at, shift, now, bool(self.values[SPOTTER.key]))
+        if self.dark:
+            bar, panel = OFF_BAR, OFF_PANEL
         changed = changed or bool(bar) != bool(self.bar)     # entrou na pista ou saiu dela
         if (bar, panel) != (self.bar, self.panel):
             self.bar, self.panel = bar, panel
