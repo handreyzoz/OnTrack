@@ -245,8 +245,8 @@ class MainWindow(QMainWindow):
         for d in self.devices:
             if d.known.key == key:
                 d.set_present(present)
-        if key == self.rim.known.key:        # o Painel da base mostra o aro que está nela
-            self.base_view.dashboard.gauge.set_rim(present)
+        # O Painel da base mostra o aro que está nela
+        self.base_view.dashboard.gauge.set_rim(next((d.known.key for d in (self.rim, *self.gamepads) if d.present), ""))
 
     def _disconnect(self):
         if self._confirm_unsaved("desconectar"):

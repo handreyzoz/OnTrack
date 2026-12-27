@@ -9,9 +9,10 @@ from . import formula_wheel, icons, theme
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 PHOTOS = {                                # Known.key -> arquivo
+    "base": formula_wheel.BASE_PATH,
     "aro": formula_wheel.RIM_PATH,
-    "f499": formula_wheel.PHOTO_PATH,
-    "hypr": os.path.join(ASSETS, "hypr.png"),
+    "f499": formula_wheel.F499.path,
+    "hypr": formula_wheel.HYPR.path,
     "iflag": os.path.join(ASSETS, "iflag.png"),
 }
 ICONS = {"base": "motor"}

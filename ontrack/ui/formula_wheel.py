@@ -1,7 +1,7 @@
-"""Volante estilo fórmula do painel, com tela e LEDs ao vivo.
+"""O que gira no meio do Painel, junto com o real.
 
-O volante vem da foto volante.png (draw_photo): a tela da foto é coberta pela tela ao vivo e
-os LEDs dela acendem com o torque. Com o aro USB conectado, entra a foto dele (draw_rim).
+Com um aro ligado, é a foto dele: um que tem tela mostra o ângulo nela (draw_photo) e o aro OnTrack no
+centro (draw_rim). Sem nenhum, é a foto do servo da base, em que só o flange gira (draw_base).
 Se o arquivo faltar, cai no volante desenhado em código (draw), em "unidades" (y para baixo)
 com o centro na origem: ~210 de largura, ~135 de altura, tudo dentro de um círculo de raio
 EXTENT em qualquer rotação.
@@ -9,6 +9,7 @@ EXTENT em qualquer rotação.
 
 import math
 import os
+from dataclasses import dataclass
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (QBrush, QColor, QFont, QImage, QLinearGradient, QPainter, QPainterPath,
@@ -18,21 +19,40 @@ from . import theme
 from .theme import qc
 
 EXTENT = 108
+_HERE = os.path.dirname(os.path.abspath(__file__))
 
-# Volante em foto (pixels da própria imagem, 768 x 521, fundo transparente)
-PHOTO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "volante.png")
-PHOTO_CENTER = QPointF(384, 261)                    # meio do contorno: o volante gira em torno daqui
-PHOTO_EXTENT = 395                                  # raio que cobre a imagem em qualquer rotação
-PHOTO_SCREEN = QRectF(236.5, 36.5, 292.5, 175.5)    # tela
-PHOTO_SCREEN_RADIUS = 2
-PHOTO_TOP_LEDS = [QPointF(289.5 + 17.0 * i, 20.0) for i in range(12)]
-PHOTO_SIDE_LEDS = [QPointF(x, 29.0 + 15.625 * i) for x in (214.5, 552.0) for i in range(5)]
-PHOTO_LED_R = 6.2
+
+@dataclass(frozen=True)
+class ScreenWheel:
+    """A foto de um volante com tela, em pixels da própria imagem, que tem o fundo transparente."""
+    path: str
+    center: QPointF                                 # meio do contorno: o volante gira em torno daqui
+    extent: float                                   # raio que cobre a imagem em qualquer rotação
+    screen: QRectF
+    top_leds: tuple[QPointF, ...] = ()              # acendem com o torque
+    side_leds: tuple[QPointF, ...] = ()             # acendem na parada de emergência
+
+
+F499 = ScreenWheel(os.path.join(_HERE, "volante.png"), QPointF(384, 261), 395, QRectF(236.5, 36.5, 292.5, 175.5),
+                   tuple(QPointF(289.5 + 17.0 * i, 20.0) for i in range(12)),
+                   tuple(QPointF(x, 29.0 + 15.625 * i) for x in (214.5, 552.0) for i in range(5)))
+HYPR = ScreenWheel(os.path.join(_HERE, "assets", "hypr.png"), QPointF(256, 170), 264, QRectF(163, 57, 187, 104))
+SCREEN_RADIUS = 2
+LED_R = 6.2
 TOP_LED_COLORS = [theme.GREEN] * 4 + [theme.YELLOW] * 4 + [theme.RED] * 3 + ["#5B86FF"]
 SCREEN_UNITS_H = 49                             # altura da tela em que _screen foi desenhada
 
+# O servo da base, em pixels da própria foto, 662 x 547
+BASE_PATH = os.path.join(_HERE, "assets", "base.png")
+BASE_CENTER = QPointF(331.3, 292)               # o centro do flange
+BASE_EXTENT = 414
+BASE_FLANGE_R = 153
+BASE_CAP, BASE_CAP_R = QPointF(331, 300), 67    # a tampa do meio, um pouco abaixo por causa da perspectiva
+BASE_RING = QRectF(136.5, 65, 390, 389)         # o anel prateado em volta do flange
+BASE_LABEL = QRectF(180, 458, 302, 76)          # a chapa lisa embaixo do flange, onde o ângulo aparece
+
 # Aro USB (firmware/aro-usb), em pixels da própria foto, 1024 x 1024. Os LEDs dela já vêm apagados.
-RIM_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "aro-ontrack.png")
+RIM_PATH = os.path.join(_HERE, "assets", "aro-ontrack.png")
 RIM_CENTER = QPointF(511.5, 511.5)
 RIM_EXTENT = 494
 RIM_LEDS = [QPointF(364.7 + 32.55 * i, 333.2) for i in range(10)]
@@ -43,10 +63,11 @@ RIM_HUB_R = 70
 
 _images: dict[str, QImage | None] = {}          # foto de cada arquivo, ou None se não abriu
 _photo_cache: tuple | None = None               # ((arquivo, escala, dpr), pixmap)
+_disc_cache: tuple | None = None                # ((escala, dpr), as partes do servo que giram)
 
 
-def photo(path: str = PHOTO_PATH) -> QImage | None:
-    """A foto do volante, ou None se ela não existir ou não abrir."""
+def photo(path: str) -> QImage | None:
+    """A foto, ou None se ela não existir ou não abrir."""
     if path not in _images:
         im = QImage(path)
         _images[path] = None if im.isNull() else im.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
@@ -68,33 +89,84 @@ def photo_pixmap(path: str, scale: float, dpr: float) -> QPixmap:
     return _photo_cache[1]
 
 
-def draw_photo(p: QPainter, scale: float, dpr: float, angle: float, torque: float,
+def _disc(center: QPointF, radius: float, scale: float, dpr: float) -> QPixmap:
+    """Um círculo recortado da foto do servo, já na escala."""
+    side = 2 * radius * scale
+    pm = QPixmap(math.ceil(side * dpr), math.ceil(side * dpr))
+    pm.setDevicePixelRatio(dpr)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(Qt.GlobalColor.black)
+    p.drawEllipse(QRectF(0, 0, side, side))
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+    p.drawPixmap(QPointF((radius - center.x()) * scale, (radius - center.y()) * scale), photo_pixmap(BASE_PATH, scale, dpr))
+    p.end()
+    return pm
+
+
+def draw_base(p: QPainter, scale: float, dpr: float, angle: float, torque: float,
+              active: bool = True, tele: dict | None = None):
+    """Desenha o servo com o centro do flange na origem do painter, que aqui não vem girado: a base fica parada."""
+    global _disc_cache
+    stopped = (tele or {}).get("estop") == 1
+    key = (round(scale, 4), dpr)
+    if _disc_cache is None or _disc_cache[0] != key:
+        _disc_cache = key, [(c, r, _disc(c, r, scale, dpr)) for c, r in ((BASE_CENTER, BASE_FLANGE_R), (BASE_CAP, BASE_CAP_R))]
+    p.save()
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    p.translate(-BASE_CENTER.x() * scale, -BASE_CENTER.y() * scale)
+    p.drawPixmap(QPointF(0, 0), photo_pixmap(BASE_PATH, scale, dpr))
+    for center, radius, pm in _disc_cache[1]:
+        p.save()
+        p.translate(center * scale)
+        p.rotate(angle)
+        p.drawPixmap(QPointF(-radius * scale, -radius * scale), pm)
+        p.restore()
+    p.scale(scale, scale)
+
+    # O anel acende com o torque, para o lado da força; na parada de emergência, inteiro em vermelho
+    sweep = 180 * max(-1.0, min(1.0, torque)) if active and not stopped else 0
+    if stopped or abs(sweep) > 1:
+        color = theme.RED if stopped or abs(torque) > 0.95 else theme.CYAN
+        for width, alpha in ((16, 60), (6, 255)):
+            p.setPen(QPen(qc(color, alpha), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            p.drawArc(BASE_RING, 90 * 16, round((360 if stopped else -sweep) * 16))
+    if active:
+        _text(p, BASE_LABEL, f"{angle:.0f}°", 58, theme.TEXT)
+    else:
+        _text(p, BASE_LABEL, "IGNITION OFF" if stopped else "SEM SINAL", 36, theme.TEXT if stopped else theme.MUTED)
+    p.restore()
+
+
+def draw_photo(p: QPainter, wheel: ScreenWheel, scale: float, dpr: float, angle: float, torque: float,
                active: bool = True, tele: dict | None = None):
     """Desenha o volante da foto centrado na origem do painter (já girado), em `scale` px por pixel da foto."""
     tele = tele or {}
     p.save()
     p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-    p.drawPixmap(QPointF(-PHOTO_CENTER.x() * scale, -PHOTO_CENTER.y() * scale), photo_pixmap(PHOTO_PATH, scale, dpr))
+    p.drawPixmap(QPointF(-wheel.center.x() * scale, -wheel.center.y() * scale), photo_pixmap(wheel.path, scale, dpr))
     p.scale(scale, scale)
-    p.translate(-PHOTO_CENTER.x(), -PHOTO_CENTER.y())
+    p.translate(-wheel.center.x(), -wheel.center.y())
 
     # LEDs de cima acendem com o torque; os das laterais, com a parada de emergência.
     # Apagados ficam escuros, por cima dos pontos brancos da foto.
-    lit = round(min(1.0, abs(torque)) * len(PHOTO_TOP_LEDS)) if active else 0
-    for i, (c, color) in enumerate(zip(PHOTO_TOP_LEDS, TOP_LED_COLORS)):
-        _glow_dot(p, c, PHOTO_LED_R, color, i < lit)
+    lit = round(min(1.0, abs(torque)) * len(wheel.top_leds)) if active else 0
+    for i, (c, color) in enumerate(zip(wheel.top_leds, TOP_LED_COLORS)):
+        _glow_dot(p, c, LED_R, color, i < lit)
     stopped = tele.get("estop") == 1
-    for c in PHOTO_SIDE_LEDS:
-        _glow_dot(p, c, PHOTO_LED_R, theme.RED, stopped)
+    for c in wheel.side_leds:
+        _glow_dot(p, c, LED_R, theme.RED, stopped)
 
     # tela: cobre a da foto e mostra o ângulo, como o volante desenhado em código
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(qc("#05070A"))
-    p.drawRoundedRect(PHOTO_SCREEN.adjusted(-0.5, -0.5, 0.5, 0.5), PHOTO_SCREEN_RADIUS, PHOTO_SCREEN_RADIUS)
-    s = PHOTO_SCREEN.height() / SCREEN_UNITS_H
-    p.translate(PHOTO_SCREEN.topLeft())
+    p.drawRoundedRect(wheel.screen.adjusted(-0.5, -0.5, 0.5, 0.5), SCREEN_RADIUS, SCREEN_RADIUS)
+    s = wheel.screen.height() / SCREEN_UNITS_H
+    p.translate(wheel.screen.topLeft())
     p.scale(s, s)
-    scr = QRectF(0, 0, PHOTO_SCREEN.width() / s, SCREEN_UNITS_H)
+    scr = QRectF(0, 0, wheel.screen.width() / s, SCREEN_UNITS_H)
     if active:
         _screen(p, scr, angle)
     else:

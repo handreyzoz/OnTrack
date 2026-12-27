@@ -25,7 +25,7 @@ mas mostra só o que importa no dia a dia.
 
 ![Painel da base](docs/painel.png)
 
-- **Painel ao vivo**: o volante gira junto com o real e mostra o ângulo. Tem também torque, gráfico dos últimos segundos, corrente, temperatura, tensão e estado do force feedback. Com o aro OnTrack ligado, é a foto dele que gira.
+- **Painel ao vivo**: a foto do aro que está ligado gira junto com o real e mostra o ângulo. Sem nenhum aro, aparece o servo, com o eixo girando. Tem também torque, gráfico dos últimos segundos, corrente, temperatura, tensão e estado do force feedback.
 - **Força e rotação**: força máxima (em % e ampères), rotação com atalhos (360°, 540°, 900°, 1080°), força dos efeitos do jogo, curva de força, limite de velocidade, rigidez do batente e inverter direção.
 - **Efeitos**: mola sem jogo, amortecimento, atrito e inércia do volante, e o ganho de cada efeito do jogo.
 - **Filtros**: filtro da força constante, filtros dos efeitos condicionais (padrão ou personalizado) e filtro de torque do TMC4671.
