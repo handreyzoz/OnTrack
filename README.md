@@ -65,8 +65,9 @@ Depois disso, o que você mudar durante o jogo fica como você deixou. Os ajuste
 | Assetto Corsa EVO, Assetto Corsa, Le Mans Ultimate e iRacing | nada, é só abrir |
 | Automobilista 2 | nas opções do jogo, **Shared Memory** em **Project CARS 2** |
 | Euro Truck Simulator 2 | o plugin [scs-sdk-plugin](https://github.com/RenCloud/scs-sdk-plugin/releases): copie o `scs-telemetry.dll` (Win64) para a pasta `bin\win_x64\plugins` do jogo |
+| Counter-Strike 2 | um arquivo de configuração, que o app coloca na pasta do jogo (veja [abaixo](#counter-strike-2)) |
 
-O OnTrack só lê: não muda nada no jogo.
+O OnTrack só lê: não muda nada no jogo. A única exceção é esse arquivo do Counter-Strike 2, que só entra se você pedir.
 
 ### Uma rotação para cada carro
 Ligue a opção na tela **Jogos** e mude a rotação com o carro na pista, pelo atalho do volante ou pelo app. O OnTrack guarda para aquele carro, e ela volta sozinha quando você entrar nele de novo.
@@ -90,6 +91,26 @@ Você escolhe em que giro a barra começa e em que giro ela avisa a troca.
 
 **Carro do lado.** A borda esquerda ou direita do iFlag acende em laranja enquanto houver um carro ali, sem esconder a marcha.
 Funciona no Assetto Corsa EVO, no Le Mans Ultimate, no Automobilista 2 e no iRacing. O Assetto Corsa e o Euro Truck Simulator 2 não dizem onde estão os outros.
+
+### Counter-Strike 2
+No CS2, o iFlag mostra a sua vida em número, do verde ao vermelho, e o aro mostra a munição do pente. Por cima, aparece o que acontecer na partida:
+
+![As luzes do aro e do iFlag em cada momento da partida](docs/cs2.png)
+
+| Na partida | iFlag | Aro |
+|---|---|---|
+| Pouca munição | | o que resta pisca em vermelho |
+| Cegado por uma flash | branco, sumindo junto com o efeito | igual |
+| Pegando fogo | chamas | laranja |
+| Kill | uma caveira | um pulso branco |
+| Bomba plantada | pisca em vermelho | igual |
+| Fim do round | verde se o seu time ganhou, vermelho se perdeu | igual |
+
+Para ligar, abra a tela **Jogos**, clique em **Colocar arquivo** na parte **Counter-Strike 2** e abra o jogo de novo.
+O arquivo se chama `gamestate_integration_ontrack.cfg` e usa um recurso da própria Valve, o Game State Integration: é o jogo que manda os dados, só para este PC, e o OnTrack não lê a memória dele. O botão **Tirar arquivo** desfaz.
+
+- **A bomba não tem contagem.** Quem usa este recurso relata que o jogo atrasa o aviso em até uns 2 segundos, então um cronômetro ficaria errado.
+- **Depois que você morre**, a vida e a munição se apagam, porque o jogo passa a mandar as de quem você está assistindo. A bomba e o resultado continuam.
 
 ## Aro OnTrack
 Aro com USB próprio, feito com uma Blue Pill (STM32): 2 borboletas, 4 botões, 2 encoders e 10 LEDs de RPM.

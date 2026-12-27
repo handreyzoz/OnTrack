@@ -41,7 +41,7 @@ def level(t: readers.Telemetry, shift: int) -> float:
     return 10000 * t.rpm / (t.max_rpm * shift) if t.max_rpm > 0 else 0.0
 
 
-def _blink(now: float, on_ms: int, off_ms: int) -> bool:
+def blink(now: float, on_ms: int, off_ms: int) -> bool:
     return now * 1000 % (on_ms + off_ms) < on_ms
 
 
@@ -49,16 +49,16 @@ def bar(t: readers.Telemetry, first: int, shift: int, now: float) -> bytes:
     """A barra de giro do aro, que pisca em azul na hora de trocar. `first`: onde o primeiro LED acende, em % do ponto de troca."""
     at = level(t, shift)
     if at >= 100:
-        return (BLUE if _blink(now, 60, 60) else BLACK) * len(BAR)
+        return (BLUE if blink(now, 60, 60) else BLACK) * len(BAR)
     step = (FULL_AT - first) / (len(BAR) - 1)
     return b"".join(color if at >= first + step * i else BLACK for i, color in enumerate(BAR))
 
 
-def _paint(rows, color: bytes, back: bytes = BLACK) -> bytes:
+def paint(rows, color: bytes, back: bytes = BLACK) -> bytes:
     return b"".join(color if row << x & 0x80 else back for row in rows for x in range(SIDE))
 
 
-def _each(color_at) -> bytes:
+def each(color_at) -> bytes:
     return b"".join(color_at(x, y) for y in range(SIDE) for x in range(SIDE))
 
 
@@ -73,30 +73,30 @@ def _flag(flag: str, age: float) -> bytes | None:
     if flag in BRIEF and age > BRIEF_S:
         return None
     if flag == readers.YELLOW:           # uma metade e depois a outra
-        left = _blink(age, 150, 150)
-        return _each(lambda x, y: YELLOW if (x < SIDE // 2) == left else BLACK)
+        left = blink(age, 150, 150)
+        return each(lambda x, y: YELLOW if (x < SIDE // 2) == left else BLACK)
     if flag == readers.RED:
-        return (RED if _blink(age, 300, 300) else BLACK) * SIDE * SIDE
+        return (RED if blink(age, 300, 300) else BLACK) * SIDE * SIDE
     if flag == readers.BLUE:             # com a faixa amarela em diagonal
-        on = _blink(age, 800, 200)
-        return _each(lambda x, y: BLACK if not on else YELLOW if abs(x + y - SIDE + 1) < 2 else BLUE)
+        on = blink(age, 800, 200)
+        return each(lambda x, y: BLACK if not on else YELLOW if abs(x + y - SIDE + 1) < 2 else BLUE)
     if flag == readers.GREEN:
         return GREEN * SIDE * SIDE
     if flag == readers.WHITE:
         return WHITE * SIDE * SIDE
     if flag == readers.CHECKERED:
-        turn = _blink(age, 300, 300)
-        return _each(lambda x, y: WHITE if (x // 2 + y // 2) % 2 == turn else BLACK)
+        turn = blink(age, 300, 300)
+        return each(lambda x, y: WHITE if (x // 2 + y // 2) % 2 == turn else BLACK)
     if flag == readers.BLACK:            # preto não acende: só o contorno
-        return _paint(FRAME, WHITE) if _blink(age, 300, 300) else BLACK * SIDE * SIDE
+        return paint(FRAME, WHITE) if blink(age, 300, 300) else BLACK * SIDE * SIDE
     if flag == readers.WARNING:          # metade preta e metade branca, em diagonal
-        on = _blink(age, 600, 200)
-        return _each(lambda x, y: WHITE if on and x > y else BLACK)
+        on = blink(age, 600, 200)
+        return each(lambda x, y: WHITE if on and x > y else BLACK)
     if flag == readers.REPAIR:
-        return _paint(DISC[0 if _blink(age, 500, 500) else 1], ORANGE)
+        return paint(DISC[0 if blink(age, 500, 500) else 1], ORANGE)
     if flag == readers.SLIPPERY:         # listras andando
         step = int(age * 6)
-        return _each(lambda x, y: YELLOW if (x + step) // 2 % 2 else RED)
+        return each(lambda x, y: YELLOW if (x + step) // 2 % 2 else RED)
     return None
 
 
@@ -116,5 +116,5 @@ def panel(t: readers.Telemetry, gear: int, flag_age: float, shift: int, now: flo
     carros que estão do lado."""
     flag = _flag(t.flag, flag_age)
     change = level(t, shift) >= 100
-    picture = flag or _paint(_gear(gear), BLUE if not change else RED if _blink(now, 100, 100) else BLACK)
+    picture = flag or paint(_gear(gear), BLUE if not change else RED if blink(now, 100, 100) else BLACK)
     return _beside(picture, t.left, t.right, bool(flag)) if spotter else picture

@@ -6,12 +6,13 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 
 from . import GAMES, Game, programs
 from .memory import Memory
+from .counter_strike import Match
 from .readers import Reader, Telemetry
 
 
 class GameWatcher(QObject):
     game_changed = Signal(object)        # Game, ou None quando ele fecha
-    telemetry_changed = Signal(object)   # Telemetry, ou None enquanto o jogo não publica nada
+    telemetry_changed = Signal(object)   # Telemetry, Match no CS2, ou None enquanto o jogo não publica nada
     ticked = Signal()                    # depois de cada leitura, mesmo que nada tenha mudado
     simhub_changed = Signal(bool)        # o SimHub abriu ou fechou
 
@@ -22,7 +23,7 @@ class GameWatcher(QObject):
     def __init__(self, parent: QObject | None = None, running=programs.running, open_memory=Memory):
         super().__init__(parent)
         self.game: Game | None = None
-        self.telemetry: Telemetry | None = None
+        self.telemetry: Telemetry | Match | None = None
         self.simhub = False
         self._running, self._open = running, open_memory
         self._reader: Reader | None = None

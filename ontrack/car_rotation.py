@@ -73,8 +73,8 @@ class CarRotation(PrefSettings):
 
     def _on_telemetry(self, t: Telemetry | None):
         game = self.watcher.game
-        if not (t and game and t.car):
-            return                       # no menu: continua valendo o último
+        if not (isinstance(t, Telemetry) and game and t.car):
+            return                       # no menu continua valendo o último, e nem todo jogo tem carro
         car = game.key, t.car
         if (car, t.wheel_range) != (self.car, self._range):
             self._keep()
@@ -130,7 +130,7 @@ class CarRotation(PrefSettings):
 
     def _driving_fast(self) -> bool:
         t = self.watcher.telemetry
-        return bool(t and t.driving and t.speed > SLOW)
+        return isinstance(t, Telemetry) and t.driving and t.speed > SLOW
 
     def _check(self, moving: bool = False):
         self._due, self._moving = True, moving
