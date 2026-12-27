@@ -5,7 +5,7 @@
 
 #include "panel.h"
 
-#define FW_VERSION "1.2.0"
+#define FW_VERSION "1.2.1"
 #define DEVICE_NAME "OnTrack iFlag"  // nome no Windows
 #define DEVICE_MODEL "iflag"
 

@@ -29,7 +29,7 @@ verde 2 e azul 3.
 
 ### `info`
 ```json
-{"info":{"fw":"1.2.0","model":"iflag","name":"OnTrack iFlag","leds":64,"boot":1}}
+{"info":{"fw":"1.2.1","model":"iflag","name":"OnTrack iFlag","leds":64,"boot":1}}
 ```
 
 ### `config`
@@ -48,7 +48,7 @@ verde 2 e azul 3.
 | `idlebr` | 0 a 100 | 50 | brilho da espera, em % de `bright` |
 
 Animações: 0 apagado, 1 arco-íris, 2 cor fixa, 3 pista, 4 chuva, 5 ondas, 6 cobrinha, 7 quadriculada, 8 Brasil, 9 contagem, 10 fogo,
-11 plasma, 12 coração, 13 OnTrack (a logo). Da 3 em diante, só com o firmware 1.1.0, e a 13, só com o 1.2.0: um mais antigo usa a última que ele tem.
+11 plasma, 12 coração, 13 OnTrack (o quadriculado da logo). Da 3 em diante, só com o firmware 1.1.0, e a 13, só com o 1.2.0: um mais antigo usa a última que ele tem.
 
 ### `state`
 ```json
