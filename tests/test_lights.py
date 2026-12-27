@@ -218,6 +218,20 @@ class LightsTest(unittest.TestCase):
     def status(self):
         return [lamp.status for lamp in self.lights.lamps]
 
+    def test_dark_on_purpose_until_the_game_closes(self):
+        self.plug()
+        self.play()
+        self.assertTrue(self.lit())
+        self.lights.set_dark(True)
+        self.assertTrue(wait_for(lambda: not any(any(leds.shown) for leds in self.leds.values())))
+        self.assertTrue(all(leds.active for leds in self.leds.values()))     # largados, mostrariam a animação de espera
+        self.lights.set_dark(False)
+        self.assertTrue(self.lit())
+        self.lights.set_dark(True)
+        self.pc.names.clear()
+        self.watcher.scan()
+        self.assertTrue(wait_for(lambda: not self.lights.dark))
+
     def test_from_the_track_to_closing_the_game(self):
         self.assertEqual(self.status(), ["Desconectado"] * 2)
         self.plug()

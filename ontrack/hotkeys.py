@@ -33,6 +33,16 @@ def _user32():
     return dll
 
 
+def _char(code: int) -> str:
+    """O que a tecla escreve no teclado deste PC, ou vazio."""
+    return chr(_user32().MapVirtualKeyW(code, 2) & 0x7FFF).strip("\0").upper()
+
+
+def scan_name(scan: int) -> str:
+    """O mesmo, pela posição da tecla no teclado."""
+    return _char(_user32().MapVirtualKeyW(scan, 1))
+
+
 @dataclass(frozen=True)
 class Key:
     code: int                            # código virtual do Windows
@@ -51,7 +61,7 @@ class Key:
 
     @property
     def name(self) -> str:
-        key = _NAMES.get(self.code) or chr(_user32().MapVirtualKeyW(self.code, 2) & 0x7FFF).strip("\0").upper() or f"tecla {self.code}"
+        key = _NAMES.get(self.code) or _char(self.code) or f"tecla {self.code}"
         return "+".join([text for bit, text in ((CTRL, "Ctrl"), (ALT, "Alt"), (SHIFT, "Shift")) if self.mods & bit] + [key])
 
 

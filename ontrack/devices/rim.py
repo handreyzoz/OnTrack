@@ -2,14 +2,14 @@
 
 from functools import partial
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, QTimer
 
 from ..board import CONNECTED
 from ..settings import CHOICE, TOGGLE
 from ..updater import parse_version
 from . import RIM
+from .demo_link import PressingLink
 from .ontrack_device import OnTrackDevice, param, since
-from .rim_demo import DemoRimLink
 
 _param = partial(param, RIM)
 
@@ -30,6 +30,10 @@ DEBOUNCE = _param("debounce", "Filtro de trepidação", "Se um aperto conta duas
 COLOR = tuple(_param(c, "Cor da espera", "", 0, 255, d) for c, d in (("idler", 0), ("idleg", 80), ("idleb", 255)))
 
 PARAMS = {p.cmd: p for p in (BRIGHT, LEDREV, IDLE, IDLEBR, ENCMS, DEBOUNCE, *COLOR)}
+
+
+DEMO_INFO = {"fw": "2.8.0", "model": "formula", "name": "OnTrack Aro", "buttons": 12, "encoders": 2, "leds": 10, "boot": 1}
+DEMO_PRESSES = (1, 0, 2, 0, 3, 4, 0, 5, 6, 0, 7, 0, 10, 0, 10, 0, 9, 0, 8, 0, 11, 0, 12, 0)
 
 
 def button_names(total: int, encoders: int, firmware: str) -> list[str]:
@@ -54,28 +58,12 @@ class RimDevice(OnTrackDevice):
     HIDE_SINCE = "2.7.0"                  # o firmware que sabe esconder combinações do jogo
     HIDE_MS = 5000                        # ele esquece em 12 s: se o OnTrack fechar, o jogo volta a ver tudo
 
-    pressed_changed = Signal(int)         # bit 0 = botão 1
-
     def __init__(self, parent: QObject | None = None, link=None, update_link=None):
-        super().__init__(RIM, DemoRimLink, parent, link, update_link)
-        self.pressed = 0
+        super().__init__(RIM, partial(PressingLink, DEMO_INFO, {cmd: p.default for cmd, p in PARAMS.items()}, DEMO_PRESSES),
+                         parent, link, update_link)
         self._hidden: list[int] = []
         self._hide_timer = QTimer(self, interval=self.HIDE_MS, timeout=self._send_hidden)
         self.state_changed.connect(lambda _: self._hidden and self._send_hidden())
-
-    def _forget(self):
-        super()._forget()
-        self._set_pressed(0)
-
-    def _read_state(self, state: dict):
-        super()._read_state(state)
-        if isinstance(state.get("btn"), int):
-            self._set_pressed(state["btn"])
-
-    def _set_pressed(self, pressed: int):
-        if pressed != self.pressed:
-            self.pressed = pressed
-            self.pressed_changed.emit(pressed)
 
     @property
     def buttons(self) -> list[str]:

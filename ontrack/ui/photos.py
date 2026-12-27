@@ -15,7 +15,7 @@ PHOTOS = {                                # Known.key -> arquivo
     "hypr": formula_wheel.HYPR.path,
     "iflag": os.path.join(ASSETS, "iflag.png"),
 }
-ICONS = {"base": "motor"}
+ICONS = {"base": "motor", "box": "buttons"}
 
 
 def device_pixmap(key: str, size: QSize, dpr: float) -> QPixmap:

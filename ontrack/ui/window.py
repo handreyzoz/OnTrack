@@ -10,7 +10,10 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
 
 from .. import __version__, devices, updater
 from ..board import CONNECTED
+from ..box_control import BoxControl
+from ..box_screen import BoxScreen
 from ..car_rotation import CarRotation
+from ..devices.box import BoxDevice
 from ..devices.firmware_update import WRITING
 from ..devices.gamepad import GamepadDevice
 from ..devices.iflag import IFlagDevice
@@ -26,6 +29,7 @@ from ..shortcuts import Shortcuts
 from ..updater import Release, Updater
 from . import brand, icons, theme
 from .base_view import PROFILES, BaseActions, BaseView
+from .box_view import BoxView
 from .gamepad_view import GamepadView
 from .games_page import GamesPage
 from .home import DeviceButton, HomePage
@@ -53,9 +57,10 @@ class MainWindow(QMainWindow):
         self.board = self.base.board
         self.rim = RimDevice(self)
         self.iflag = IFlagDevice(self)
-        self.own = [self.rim, self.iflag]        # os que têm o firmware deste repositório
+        self.box = BoxDevice(self)
+        self.own = [self.rim, self.iflag, self.box]        # os que têm o firmware deste repositório
         self.gamepads = [GamepadDevice(k, self) for k in devices.GAMEPADS]
-        self.devices = [self.base, self.rim, *self.gamepads, self.iflag]
+        self.devices = [self.base, self.rim, *self.gamepads, self.iflag, self.box]
         self.store = ProfileStore(os.path.join(data_dir(), "profiles.json"))
         self.shortcuts = Shortcuts(self.prefs, self.rim, self.gamepads, self)
         self.rotation = Rotation(self.board, self.shortcuts, self.prefs, self)
@@ -67,6 +72,9 @@ class MainWindow(QMainWindow):
         self.car_rotation = CarRotation(self.game_profiles, self.prefs, self)
         self.car_rotation.notice.connect(self.overlay.show_notice)
         self.lights = Lights(self.games, self.rim, self.iflag, self.prefs, self)
+        self.box_control = BoxControl(self.box, self.rotation, self.rim, self.iflag, self.store, self.lights, self)
+        self.box_control.notice.connect(self.overlay.show_notice)
+        self.box_screen = BoxScreen(self.box_control, self)
         self._updating = False
         self._waiting_save = False
         self._progress: QProgressDialog | None = None
@@ -105,7 +113,10 @@ class MainWindow(QMainWindow):
         self.games_page.links_changed.connect(self.base_view.profiles.rebuild)
         self.rim_view = RimView(self.rim, self.prefs)
         self.iflag_view = IFlagView(self.iflag, self.prefs)
+        self.box_view = BoxView(self.box, self.box_control, self.overlay, self.prefs)
+        self.box_control.applied.connect(self._on_box_profile)
         self.views = {self.base.known.key: self.base_view, self.rim.known.key: self.rim_view, self.iflag.known.key: self.iflag_view,
+                      self.box.known.key: self.box_view,
                       **{g.known.key: GamepadView(g, self.prefs) for g in self.gamepads}}
         for view in self.views.values():
             view.page_changed.connect(self._refresh_titles)
@@ -278,6 +289,10 @@ class MainWindow(QMainWindow):
             self.toast.show_message(f"Perfil \"{name}\" aplicado. Grave na placa para manter ao desligar.")
         elif name and self.rim.state == CONNECTED:       # o aro grava sozinho
             self.toast.show_message(f"Perfil \"{name}\" aplicado no aro.")
+
+    def _on_box_profile(self, name: str):
+        self.base_view.profiles.rebuild()
+        self._on_profile_applied(name)
 
     def _on_game_profile(self, name: str):
         self.base_view.profiles.rebuild()

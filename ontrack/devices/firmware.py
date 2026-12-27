@@ -1,4 +1,4 @@
-"""O firmware do aro e do iFlag: o arquivo e como ele é gravado pelo USB.
+"""O firmware do aro, do iFlag e da button box: o arquivo e como ele é gravado pelo USB.
 
 Segue a seção "Atualização" do firmware/aro-usb/PROTOCOLO.md. O começo do firmware só é trocado no
 fim, com o resto já conferido: se o cabo soltar no meio, o equipamento volta para o modo de atualização.
@@ -22,7 +22,7 @@ HEADER_AT, CRC_AT, HEADER_END = 0x1C, 0x20, 0x2C      # cabeçalho no src/image.
 REPORT_ID, REPORT_SIZE, DATA_SIZE = 1, 64, 56
 CMD_START, CMD_DATA, CMD_FINISH, CMD_RUN = 2, 3, 4, 5
 OK, OUT_OF_ORDER = 0, 2
-ANSWER_S = 2.0
+ANSWER_S = 4.0           # a button box apaga a memória em blocos grandes: até 2 s sem responder
 RESTARTING = 100         # percentual que quer dizer: gravado e conferido, está reiniciando
 
 
