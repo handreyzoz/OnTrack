@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>OnTrack: chat</title>
+</head>
+<body>
+<script>
+/* O chat é a página do próprio YouTube. Esta só espera o link da live e vai para lá: assim, a fonte no OBS nunca muda. */
+function ajustes(state) {
+  if (state.live) location.replace(`https://www.youtube.com/live_chat?is_popout=1&v=${encodeURIComponent(state.live)}`);
+}
+function reread() {
+  const script = document.createElement("script");
+  script.src = `ajustes.js?${Date.now()}`;
+  script.onload = script.onerror = () => script.remove();
+  document.head.append(script);
+}
+reread();
+setInterval(reread, 1000);
+</script>
+</body>
+</html>

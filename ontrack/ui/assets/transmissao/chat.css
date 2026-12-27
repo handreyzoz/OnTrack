@@ -1,0 +1,27 @@
+/* O visual do OnTrack no chat do YouTube. O tamanho da letra (--letra e --linha) vem do OnTrack, no fim. */
+@import url("https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&display=swap");
+
+html, body, yt-live-chat-app, yt-live-chat-renderer, yt-live-chat-item-list-renderer, #item-list, #contents, #chat, #item-scroller, #items {
+  background: transparent !important; }
+yt-live-chat-app { min-width: 0 !important; -webkit-mask: linear-gradient(transparent, #000 90px); }
+::-webkit-scrollbar { display: none !important; }
+#item-scroller { overflow: hidden !important; }
+
+/* Só as mensagens: sem topo, entrada de texto, fixados, avisos do YouTube e botões */
+yt-live-chat-header-renderer, yt-live-chat-message-input-renderer, yt-live-chat-banner-manager, yt-live-chat-pinned-message-renderer, yt-live-chat-ticker-renderer,
+yt-live-chat-viewer-engagement-message-renderer, yt-live-chat-message-renderer, yt-live-chat-toast-renderer, yt-live-chat-restricted-participation-renderer, yt-live-chat-participants-manager,
+#panel-pages, #show-more, #separator, #timestamp, #author-photo, #menu, #inline-action-button-container, #before-content-buttons, #reaction-control-panel-overlay { display: none !important; }
+
+yt-live-chat-text-message-renderer { display: block !important; margin: 0 0 10px !important; padding: 11px 20px 13px !important; border-radius: 6px !important;
+  background: rgba(13, 15, 19, .9) !important; animation: chega .22s ease-out; }
+yt-live-chat-text-message-renderer #content { display: block !important; }
+yt-live-chat-text-message-renderer, yt-live-chat-text-message-renderer * { font-family: "Saira Condensed", "Arial Narrow", sans-serif !important; font-size: var(--letra) !important; line-height: var(--linha) !important; font-weight: 600 !important; }
+yt-live-chat-text-message-renderer #message { color: #fff !important; overflow-wrap: anywhere; }
+yt-live-chat-text-message-renderer #author-name { padding: 0 !important; background: none !important; color: #3ccfef !important; font-weight: 700 !important; }
+yt-live-chat-text-message-renderer yt-live-chat-author-chip { margin-right: 10px !important; }
+yt-live-chat-text-message-renderer[author-type="member"] #author-name { color: #3dd68c !important; }
+yt-live-chat-text-message-renderer[author-type="moderator"] #author-name { color: #ffc24b !important; }
+yt-live-chat-text-message-renderer[author-type="owner"] { background: #e10600 !important; }
+yt-live-chat-text-message-renderer[author-type="owner"] #author-name { color: #fff !important; }
+yt-live-chat-text-message-renderer #message img { width: 36px !important; height: 36px !important; margin: 0 3px !important; vertical-align: -7px !important; }
+@keyframes chega { from { transform: translateY(24px); opacity: 0; } }

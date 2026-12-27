@@ -12,6 +12,7 @@ from .. import __version__, devices, updater
 from ..board import CONNECTED
 from ..box_control import BoxControl
 from ..box_screen import BoxScreen
+from ..broadcast import Broadcast
 from ..car_rotation import CarRotation
 from ..devices.box import BoxDevice
 from ..devices.firmware_update import WRITING
@@ -30,6 +31,7 @@ from ..updater import Release, Updater
 from . import brand, icons, theme
 from .base_view import PROFILES, BaseActions, BaseView
 from .box_view import BoxView
+from .broadcast_page import BroadcastPage
 from .gamepad_view import GamepadView
 from .games_page import GamesPage
 from .home import DeviceButton, HomePage
@@ -39,7 +41,7 @@ from .pages import scroll
 from .rim_view import RimView
 from .widgets import Toast, label, section
 
-HOME, GAMES = "inicio", "jogos"      # as outras telas têm o nome do equipamento (Known.key)
+HOME, GAMES, LIVE = "inicio", "jogos", "transmissao"      # as outras telas têm o nome do equipamento (Known.key)
 
 
 def data_dir() -> str:
@@ -75,6 +77,7 @@ class MainWindow(QMainWindow):
         self.box_control = BoxControl(self.box, self.rotation, self.rim, self.iflag, self.store, self.lights, self)
         self.box_control.notice.connect(self.overlay.show_notice)
         self.box_screen = BoxScreen(self.box_control, self)
+        self.broadcast = Broadcast(self.games, self.prefs, os.path.join(data_dir(), "transmissao"), self)
         self._updating = False
         self._waiting_save = False
         self._progress: QProgressDialog | None = None
@@ -103,7 +106,9 @@ class MainWindow(QMainWindow):
         self.home = HomePage(self.devices)
         self.home.opened.connect(self._show)
         self.games_page = GamesPage(self.game_profiles, self.car_rotation, self.lights)
-        self._pages = {HOME: (self.home, scroll(self.home)), GAMES: (self.games_page, scroll(self.games_page))}
+        self.broadcast_page = BroadcastPage(self.broadcast)
+        self._pages = {key: (page, scroll(page)) for key, page in
+                       ((HOME, self.home), (GAMES, self.games_page), (LIVE, self.broadcast_page))}
         for _, area in self._pages.values():
             self.screens.addWidget(area)
         self.base_view = BaseView(self.base, self.rim, self.store, self.shortcuts, self.rotation, self.overlay, self.prefs)
@@ -127,6 +132,7 @@ class MainWindow(QMainWindow):
         self.board.state_changed.connect(self._on_state)
         self.board.saved.connect(self._on_saved)
         self.board.message.connect(lambda m: self.toast.show_message(m, 5000))
+        self.broadcast.message.connect(lambda m: self.toast.show_message(m, 5000))
 
         save = QAction(self, shortcut=QKeySequence.StandardKey.Save, triggered=self._save)
         self.addAction(save)
@@ -163,7 +169,7 @@ class MainWindow(QMainWindow):
 
         self.nav = QButtonGroup(self)
         self.nav_buttons: dict[str, QPushButton] = {}
-        for key, text, icon in ((HOME, "Início", "home"), (GAMES, "Jogos", "flag")):
+        for key, text, icon in ((HOME, "Início", "home"), (GAMES, "Jogos", "flag"), (LIVE, "Transmissão", "live")):
             button = QPushButton(f"   {text}")
             button.setObjectName("nav")
             button.setCheckable(True)
@@ -457,6 +463,7 @@ class MainWindow(QMainWindow):
         self.prefs.setValue("geometry", self.saveGeometry())
         self.shortcuts.close()
         self.car_rotation.close()
+        self.broadcast.close()
         self.games.close()
         self.board.disconnect()
         self.overlay.close()
