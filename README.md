@@ -58,7 +58,7 @@ As peças, as ligações e o firmware estão em [`firmware/aro-usb/`](firmware/a
 ![Botões do aro ao vivo](docs/aro-botoes.png)
 
 - **Botões**: cada um acende na foto quando é apertado, com o mesmo número que o jogo vê.
-- **LEDs**: brilho, ordem, teste e a animação que aparece quando não há jogo (arco-íris, cometa ou cor fixa). Durante o jogo, quem manda nas cores é o SimHub, que pode ficar aberto junto.
+- **LEDs**: brilho, ordem, teste e a animação que aparece quando não há jogo (13 opções, como cometa, fogo, largada e conta-giros, ou apagado). Durante o jogo, quem manda nas cores é o SimHub, que pode ficar aberto junto.
 - **Firmware**: o app avisa quando tem uma versão mais nova e grava com um clique, pelo próprio cabo USB. Se o cabo soltar no meio, é só ligar de novo e repetir.
 
 Os ajustes ficam gravados no próprio aro.
@@ -75,7 +75,7 @@ O app reconhece os dois e mostra os botões e eixos ao vivo, com os mesmos núme
 Painel de LEDs 8x8 com as bandeiras, as marchas e o spotter do SimHub, feito com uma Blue Pill (STM32).
 As peças, as ligações, o firmware e o perfil do SimHub estão em [`firmware/iflag/`](firmware/iflag/README.md).
 
-- **LEDs**: brilho, teste e o que aparece com o SimHub fechado (arco-íris, cor fixa ou apagado).
+- **LEDs**: brilho, teste e o que aparece com o SimHub fechado (12 opções, como a bandeira quadriculada, um carro na pista e a cobrinha, ou apagado).
 - **Posição**: gira e espelha a imagem, para o painel poder ser montado de qualquer lado.
 - **Firmware**: atualiza pelo próprio cabo USB, como o aro.
 
@@ -100,7 +100,7 @@ em modo silencioso. O app fecha antes e abre de novo sozinho quando a instalaç�
 
 ## Compatibilidade
 - **Base**: feito e conferido com o firmware OpenFFBoard **v1.17**, modo FFB Wheel e driver TMC4671. Opções que o firmware não conhecer aparecem como "não disponível" em vez de quebrar. Configurações de hardware (motor, encoder, PID, calibração) continuam no configurador oficial.
-- **Aro OnTrack**: para atualizar pelo app, o aro precisa do firmware 2.6.0 ou mais novo. Com um mais antigo, grave uma vez com o ST-Link. O 2.7.0, que vem com o app, esconde do jogo as combinações usadas como atalho.
+- **Aro OnTrack**: para atualizar pelo app, o aro precisa do firmware 2.6.0 ou mais novo. Com um mais antigo, grave uma vez com o ST-Link. A partir do 2.7.0, ele esconde do jogo as combinações usadas como atalho, e a partir do 2.8.0 tem todas as animações de espera. No iFlag, as animações chegam no 1.1.0.
 
 ## Identidade visual
 Logo, ícone, cores, tela de início e animação ficam em [`marca/`](marca/README.md).
