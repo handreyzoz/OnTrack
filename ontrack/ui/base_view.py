@@ -8,19 +8,24 @@ from ..board import CONNECTED, DISCONNECTED, Board
 from ..devices.openffboard import BaseDevice
 from ..devices.rim import RimDevice
 from ..profiles import ProfileStore
+from ..rotation import Rotation
+from ..shortcuts import Shortcuts
 from . import icons, theme
 from .device_view import DeviceView
+from .overlay import Overlay
 from .pages import ConnectPage, DashboardPage, ProfilesPage, SettingsPage
+from .shortcuts_page import ShortcutsPage
 from .widgets import label
 
-PROFILES = 4        # a única aba que abre sem a base conectada
+PROFILES, SHORTCUTS = 4, 5        # as abas que abrem sem a base conectada
 
 
 class BaseView(DeviceView):
     disconnect_clicked = Signal()
     profile_applied = Signal(str)
 
-    def __init__(self, device: BaseDevice, rim: RimDevice, store: ProfileStore, prefs: QSettings):
+    def __init__(self, device: BaseDevice, rim: RimDevice, store: ProfileStore, shortcuts: Shortcuts, rotation: Rotation,
+                 overlay: Overlay, prefs: QSettings):
         board = device.board
         self.connect_page = ConnectPage()
         self.dashboard = DashboardPage(board)
@@ -44,7 +49,8 @@ class BaseView(DeviceView):
                     ("Driver do motor", "", settings.TMC_FILTER),
                 ])),
             ("Perfis", "profiles", profiles),
-        ], always=(PROFILES,))
+            ("Atalhos", "keyboard", ShortcutsPage(shortcuts, rotation, overlay)),
+        ], always=(PROFILES, SHORTCUTS))
         self.device = device
 
         self.disconnect_btn = QPushButton("Desconectar")

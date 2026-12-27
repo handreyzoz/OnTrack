@@ -28,6 +28,7 @@ mas mostra só o que importa no dia a dia.
 - **Força e rotação**: força máxima (em % e ampères), rotação com atalhos (360°, 540°, 900°, 1080°), força dos efeitos do jogo, curva de força, limite de velocidade, rigidez do batente e inverter direção.
 - **Efeitos**: mola sem jogo, amortecimento, atrito e inércia do volante, e o ganho de cada efeito do jogo.
 - **Filtros**: filtro da força constante, filtros dos efeitos condicionais (padrão ou personalizado) e filtro de torque do TMC4671.
+- **Atalhos**: troque a rotação sem sair do jogo, com um aviso por cima dele (veja abaixo).
 - **Perfis**: um por jogo, com os ajustes da base e do aro OnTrack, aplicados com um clique. Importa o `profiles.json` do configurador oficial.
 - **Gravar na placa** (Ctrl+S) e **Parar motor** sempre à mão no topo.
 
@@ -37,6 +38,18 @@ Os ajustes da base valem na hora; para continuarem depois de desligar a placa, u
 | Força e rotação | Perfis |
 |---|---|
 | ![Força e rotação](docs/forca.png) | ![Perfis](docs/perfis.png) |
+
+### Trocar a rotação sem sair do jogo
+<p align="center"><img alt="O aviso que aparece por cima do jogo" src="docs/aviso.png" width="240"></p>
+
+Um atalho anda por uma lista de rotações que você escolhe (360°, 540°, 900°…), e o aviso mostra a nova por 2 segundos.
+
+- **O atalho** pode ser um botão do aro, uma combinação (segurar um encoder e girar o outro, por exemplo) ou uma tecla. Vale para o aro OnTrack, o F499 e o HYP-R.
+- **O jogo também recebe os botões do aro.** Só o aro OnTrack consegue esconder dele as combinações, com o firmware 2.7.0 ou mais novo.
+- **O aviso** precisa do jogo em janela sem borda. Em tela cheia exclusiva e em óculos VR ele não aparece.
+- **O jogo não fica sabendo da troca.** Para o volante da tela continuar igual ao seu, mude a rotação nele também. E troque na reta: com o volante virado, a direção do carro dá um salto.
+
+![Atalhos](docs/atalhos.png)
 
 ## Aro OnTrack
 Aro com USB próprio, feito com uma Blue Pill (STM32): 2 borboletas, 4 botões, 2 encoders e 10 LEDs de RPM.
@@ -56,7 +69,7 @@ Os ajustes ficam gravados no próprio aro.
 
 ## Pokornyi F499 e HYP-R
 O app reconhece os dois e mostra os botões e eixos ao vivo, com os mesmos números do jogo.
-É só leitura: o OnTrack não grava nada neles nem mexe no firmware, e só lê o aro enquanto a tela de botões está aberta.
+É só leitura: o OnTrack não grava nada neles nem mexe no firmware, e só lê o aro enquanto a tela de botões está aberta ou se um botão dele for atalho.
 
 ## iFlag OnTrack
 Painel de LEDs 8x8 com as bandeiras, as marchas e o spotter do SimHub, feito com uma Blue Pill (STM32).
@@ -87,7 +100,7 @@ em modo silencioso. O app fecha antes e abre de novo sozinho quando a instalaç�
 
 ## Compatibilidade
 - **Base**: feito e conferido com o firmware OpenFFBoard **v1.17**, modo FFB Wheel e driver TMC4671. Opções que o firmware não conhecer aparecem como "não disponível" em vez de quebrar. Configurações de hardware (motor, encoder, PID, calibração) continuam no configurador oficial.
-- **Aro OnTrack**: para atualizar pelo app, o aro precisa do firmware 2.6.0 ou mais novo. Com um mais antigo, grave uma vez com o ST-Link.
+- **Aro OnTrack**: para atualizar pelo app, o aro precisa do firmware 2.6.0 ou mais novo. Com um mais antigo, grave uma vez com o ST-Link. O 2.7.0, que vem com o app, esconde do jogo as combinações usadas como atalho.
 
 ## Identidade visual
 Logo, ícone, cores, tela de início e animação ficam em [`marca/`](marca/README.md).

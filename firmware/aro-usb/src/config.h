@@ -6,7 +6,7 @@
 
 #include <Arduino.h>
 
-#define FW_VERSION "2.6.2"
+#define FW_VERSION "2.7.0"
 #define DEVICE_NAME "OnTrack Aro"  // nome no Windows
 #define RIM_MODEL "formula"        // diz ao app qual foto do aro usar
 
@@ -27,6 +27,10 @@ const uint32_t BUTTON_PINS[] = {
     PB8,   // botão 7: clique do encoder 1 (KEY)
     PB12,  // botão 8: clique do encoder 2 (KEY)
 };
+
+// Os que nunca esperam para saber se são parte de uma combinação do OnTrack (combos.h): a troca de marcha
+// chega ao jogo na hora. O bit 0 é o botão 1.
+#define PADDLE_BUTTONS 0b11
 
 // ---------- Encoders ----------
 // {S2, S1} de cada encoder. Cada um vira 2 botões, depois dos de cima: anti-horário e horário.

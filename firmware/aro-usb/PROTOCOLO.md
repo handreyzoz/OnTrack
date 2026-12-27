@@ -1,6 +1,6 @@
 # Protocolo do aro USB ↔ OnTrack
 
-Como o app conversa com o aro com fio (firmware desta pasta, versão 2.6.2).
+Como o app conversa com o aro com fio (firmware desta pasta, versão 2.7.0).
 É separado de tudo do OpenFFBoard: `ontrack/board.py` e `ontrack/protocol.py` não participam.
 
 **Substitui o protocolo Bluetooth** de `firmware/aro-sem-fio/PROTOCOLO.md`. As mensagens JSON são quase as mesmas;
@@ -51,6 +51,7 @@ Relatórios de 64 bytes, com o mesmo formato nos dois sentidos:
 | `{"set":{"bright":40}}` | `config` com os valores que valeram |
 | `{"test":"leds"}` | `{"test":"ok"}`, e os LEDs fazem o teste por uns 9 s: enchem de branco e piscam vermelho 1 vez, verde 2 e azul 3 |
 | `{"game":0}` ou `{"game":1}` | nenhuma |
+| `{"hide":[2112,1088]}` | nenhuma |
 | `{"update":1}` | `{"update":"ok"}`, e o aro reinicia no modo de atualização (veja "Atualização") |
 
 No `set`, podem ir vários ajustes de uma vez. Ajuste desconhecido é ignorado, e valor fora da faixa vai para o limite.
@@ -60,11 +61,20 @@ O aro grava os ajustes nele mesmo, 1,5 s depois da última mudança.
 SimHub aberto, desde que ele esteja deixando todos os LEDs apagados. Depois de 12 s sem a mensagem, o aro esquece o aviso.
 Quem manda é a aba do aro no SimHub; o OnTrack não precisa mandar.
 
+`hide` (firmware 2.7.0) diz quais combinações de botões o jogo não deve ver, porque são atalhos do OnTrack. Cada número é
+uma combinação, com o bit 0 no botão 1: `2112` são os botões 7 e 12, o clique do encoder 1 com o giro horário do 2. São
+até 8, e a lista nova substitui a anterior. O app manda ao conectar, quando ela muda e a cada 5 s; depois de 12 s sem a
+mensagem, ou com `[]`, o jogo volta a ver tudo. Enquanto vale:
+- A combinação completa não chega ao jogo, e os botões dela continuam escondidos até serem soltos.
+- Quem faz parte de uma combinação espera: só chega ao jogo ao soltar, num toque de `encms`, e só se ela não aconteceu.
+- Não esperam, e chegam na hora se a combinação não estiver completa: os giros de encoder e as borboletas (`PADDLE_BUTTONS`, em `src/config.h`).
+- O `state` não muda: o app continua vendo todos os botões.
+
 ## Aro → app
 
 ### `info`
 ```json
-{"info":{"fw":"2.6.2","model":"formula","name":"OnTrack Aro","buttons":12,"encoders":2,"leds":10,"boot":1}}
+{"info":{"fw":"2.7.0","model":"formula","name":"OnTrack Aro","buttons":12,"encoders":2,"leds":10,"boot":1}}
 ```
 `model` diz qual foto e quais posições de botão usar.
 
@@ -90,7 +100,7 @@ A espera aparece enquanto o SimHub não está mandando cores. Com ele aberto, ve
 {"state":{"btn":5,"simhub":true}}
 ```
 O aro manda sozinho quando algo muda e a cada 5 s. Não precisa pedir nem assinar.
-- `btn`: o bit 0 é o botão 1, com a mesma numeração do Windows. No exemplo, os botões 1 e 3.
+- `btn`: o bit 0 é o botão 1, com a mesma numeração do Windows. No exemplo, os botões 1 e 3. Inclui os que o `hide` esconde do jogo.
 - `simhub`: se o SimHub está mandando cores para os LEDs.
 
 ### Erros

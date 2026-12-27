@@ -17,12 +17,15 @@ from ..devices.openffboard import BaseDevice
 from ..devices.rim import RimDevice
 from ..devices.usb import UsbWatcher
 from ..profiles import ProfileStore
+from ..rotation import Rotation
+from ..shortcuts import Shortcuts
 from ..updater import Release, Updater
 from . import brand, icons, theme
 from .base_view import PROFILES, BaseActions, BaseView
 from .gamepad_view import GamepadView
 from .home import DeviceButton, HomePage
 from .iflag_view import IFlagView
+from .overlay import Overlay
 from .pages import scroll
 from .rim_view import RimView
 from .widgets import Toast, label, section
@@ -49,6 +52,10 @@ class MainWindow(QMainWindow):
         self.gamepads = [GamepadDevice(k, self) for k in devices.GAMEPADS]
         self.devices = [self.base, self.rim, *self.gamepads, self.iflag]
         self.store = ProfileStore(os.path.join(data_dir(), "profiles.json"))
+        self.shortcuts = Shortcuts(self.prefs, self.rim, self.gamepads, self)
+        self.rotation = Rotation(self.board, self.shortcuts, self.prefs, self)
+        self.overlay = Overlay()
+        self.rotation.notice.connect(self.overlay.show_notice)
         self._updating = False
         self._waiting_save = False
         self._progress: QProgressDialog | None = None
@@ -78,7 +85,7 @@ class MainWindow(QMainWindow):
         self.home.opened.connect(self._show)
         self._home_scroll = scroll(self.home)
         self.screens.addWidget(self._home_scroll)
-        self.base_view = BaseView(self.base, self.rim, self.store, self.prefs)
+        self.base_view = BaseView(self.base, self.rim, self.store, self.shortcuts, self.rotation, self.overlay, self.prefs)
         self.base_view.disconnect_clicked.connect(self._disconnect)
         self.base_view.profile_applied.connect(self._on_profile_applied)
         self.rim_view = RimView(self.rim, self.prefs)
@@ -410,7 +417,9 @@ class MainWindow(QMainWindow):
             e.ignore()
             return
         self.prefs.setValue("geometry", self.saveGeometry())
+        self.shortcuts.close()
         self.board.disconnect()
+        self.overlay.close()
         for d in (*self.own, *self.gamepads):
             d.close()
         super().closeEvent(e)

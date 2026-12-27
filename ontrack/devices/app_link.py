@@ -92,6 +92,12 @@ class AppLink(hid_link.HidLink):
         with self._lock:
             self._lines.append('{"test":"leds"}')
 
+    def hide(self, combos: list[int]):
+        """Só o aro: as combinações de botões que ele não deve mostrar ao jogo."""
+        line = json.dumps({"hide": combos}, separators=(",", ":"))
+        with self._lock:
+            self._lines = [text for text in self._lines if not text.startswith('{"hide"')] + [line]
+
     def request_update(self):
         """Ele grava os ajustes, sai do USB e volta no modo de atualização."""
         with self._lock:

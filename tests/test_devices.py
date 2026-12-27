@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QApplication
 from ontrack import board, devices
 from ontrack.board import CONNECTED, CONNECTING, DISCONNECTED, Transport
 from ontrack.demo import DemoTransport
-from ontrack.devices import app_link, hid_link, rim, usb
+from ontrack.devices import app_link, firmware, hid_link, rim, usb
 from ontrack.devices.device import BUSY, OFF, ON, Device
 from ontrack.devices.openffboard import BaseDevice
 
@@ -159,10 +159,13 @@ class BaseDeviceTest(unittest.TestCase):
         self.assertEqual(self.base.board.state, DISCONNECTED)
 
 
+NEWEST = firmware.read(firmware.bundled_path(devices.RIM), devices.RIM.magic).version
+
+
 class FakeRim:
     """Um aro no lugar do canal da hidapi: recebe relatórios e responde como o firmware."""
 
-    def __init__(self, fw="2.6.2", **config):
+    def __init__(self, fw=NEWEST, **config):
         self.config = {"encms": 50, "debounce": 5, "bright": 30, "ledrev": 0, "idle": 1, "idler": 0, "idleg": 80,
                        "idleb": 255, "idlebr": 50, **config}
         self.info = {"fw": fw, "name": "OnTrack Aro", "buttons": 12, "encoders": 2, "leds": 10}
@@ -275,7 +278,7 @@ class RimDeviceTest(unittest.TestCase):
         # O cartão de ajuste só mostra o valor que chega com o equipamento já conectado
         self.device.value_changed.connect(lambda k, v: states.append(self.device.state))
         self.connect()
-        self.assertEqual((self.device.level, self.device.status, self.device.detail), (ON, "Conectado", "Firmware 2.6.2"))
+        self.assertEqual((self.device.level, self.device.status, self.device.detail), (ON, "Conectado", f"Firmware {NEWEST}"))
         self.assertEqual(self.device.values[rim.BRIGHT.key], 30)
         self.assertEqual(set(states), {CONNECTED})
         self.assertEqual(len(self.device.buttons), 12)
