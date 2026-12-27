@@ -14,7 +14,7 @@ const Setting SETTINGS[] = {
     {"flip", &sFlip, 0, 1, 0},
     {"zigzag", &sZigzag, 0, 1, 0},
     {"bright", &sBright, 0, 100, 30},
-    {"idle", &sIdle, 0, IDLE_COUNT - 1, 1},
+    {"idle", &sIdle, 0, IDLE_COUNT - 1, IDLE_LOGO},
     {"idler", &sIdleRgb[0], 0, 255, 0},
     {"idleg", &sIdleRgb[1], 0, 255, 80},
     {"idleb", &sIdleRgb[2], 0, 255, 255},

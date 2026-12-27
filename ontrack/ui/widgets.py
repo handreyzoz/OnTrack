@@ -320,6 +320,7 @@ class SettingCard(QFrame):
             b.setVisible(b not in new)
         self.more_lbl.setText(f"Atualize o firmware, na aba Firmware, para ter mais {len(new)}.")
         self.more_lbl.setVisible(bool(new))
+        self.reset_btn.setVisible(self.p.choice_if(self.p.default, self.board.info))
 
     # vindo do usuário
     def _slider_moved(self, value: int):

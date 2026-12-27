@@ -142,7 +142,7 @@ static void compose(uint32_t now) {
   uint16_t frame[LED_COUNT][3] = {};
   if (source == START) drawStart(now - showAt, frame);
   else if (source == TEST) drawTest(now - showAt, frame);
-  else if (source > IDLE) idleDraw(source - IDLE, now, sIdleRgb, frame);
+  else if (source > IDLE) idleDraw(source - IDLE, now - fadeAt, sIdleRgb, frame);  // começa do início
   else if (source == SIMHUB)
     for (uint32_t i = 0; i < LED_COUNT; i++)
       for (uint8_t c = 0; c < 3; c++) frame[i][c] = simhub[i][c] * 256;

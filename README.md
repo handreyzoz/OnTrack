@@ -75,7 +75,7 @@ O app reconhece os dois e mostra os botões e eixos ao vivo, com os mesmos núme
 Painel de LEDs 8x8 com as bandeiras, as marchas e o spotter do SimHub, feito com uma Blue Pill (STM32).
 As peças, as ligações, o firmware e o perfil do SimHub estão em [`firmware/iflag/`](firmware/iflag/README.md).
 
-- **LEDs**: brilho, teste e o que aparece com o SimHub fechado (12 opções, como a bandeira quadriculada, um carro na pista e a cobrinha, ou apagado).
+- **LEDs**: brilho, teste e o que aparece com o SimHub fechado (13 opções, como a logo da OnTrack, a bandeira quadriculada e um carro na pista, ou apagado). A escolha fica gravada no iFlag: ao ligar, ela aparece sem nada aberto no PC.
 - **Posição**: gira e espelha a imagem, para o painel poder ser montado de qualquer lado.
 - **Firmware**: atualiza pelo próprio cabo USB, como o aro.
 
@@ -100,7 +100,7 @@ em modo silencioso. O app fecha antes e abre de novo sozinho quando a instalaç�
 
 ## Compatibilidade
 - **Base**: feito e conferido com o firmware OpenFFBoard **v1.17**, modo FFB Wheel e driver TMC4671. Opções que o firmware não conhecer aparecem como "não disponível" em vez de quebrar. Configurações de hardware (motor, encoder, PID, calibração) continuam no configurador oficial.
-- **Aro OnTrack**: para atualizar pelo app, o aro precisa do firmware 2.6.0 ou mais novo. Com um mais antigo, grave uma vez com o ST-Link. A partir do 2.7.0, ele esconde do jogo as combinações usadas como atalho, e a partir do 2.8.0 tem todas as animações de espera. No iFlag, as animações chegam no 1.1.0.
+- **Aro OnTrack**: para atualizar pelo app, o aro precisa do firmware 2.6.0 ou mais novo. Com um mais antigo, grave uma vez com o ST-Link. A partir do 2.7.0, ele esconde do jogo as combinações usadas como atalho, e a partir do 2.8.0 tem todas as animações de espera. No iFlag, elas chegam no 1.1.0, e a logo da OnTrack, no 1.2.0.
 
 ## Identidade visual
 Logo, ícone, cores, tela de início e animação ficam em [`marca/`](marca/README.md).
