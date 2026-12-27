@@ -119,6 +119,7 @@ QPushButton#preset:hover {{ color: {TEXT}; border-color: {BORDER_HI}; }}
 QPushButton#preset:checked {{ color: #FFFFFF; border-color: {ACCENT}; background: {ACCENT_DIM}; }}
 QPushButton#seg {{ padding: 7px 14px; border-radius: 8px; background: {INPUT}; border: 1px solid {BORDER}; color: {MUTED}; }}
 QPushButton#seg:checked {{ background: {ACCENT_DIM}; border-color: {ACCENT}; color: #FFFFFF; }}
+#carChip {{ background: {INPUT}; border-radius: 10px; }}
 QToolButton#reset {{ border: none; border-radius: 6px; padding: 3px; }}
 QToolButton#reset:hover {{ background: {INPUT}; }}
 QToolButton#more {{ border: none; border-radius: 8px; padding: 6px; }}

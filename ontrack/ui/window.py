@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
 
 from .. import __version__, devices, updater
 from ..board import CONNECTED
+from ..car_rotation import CarRotation
 from ..devices.firmware_update import WRITING
 from ..devices.gamepad import GamepadDevice
 from ..devices.iflag import IFlagDevice
@@ -63,6 +64,8 @@ class MainWindow(QMainWindow):
         self.games = GameWatcher(self)
         self.game_profiles = GameProfiles(self.games, self.store, self.board, self.rim, self)
         self.game_profiles.notice.connect(self.overlay.show_notice)
+        self.car_rotation = CarRotation(self.game_profiles, self.prefs, self)
+        self.car_rotation.notice.connect(self.overlay.show_notice)
         self.lights = Lights(self.games, self.rim, self.iflag, self.prefs, self)
         self._updating = False
         self._waiting_save = False
@@ -91,7 +94,7 @@ class MainWindow(QMainWindow):
 
         self.home = HomePage(self.devices)
         self.home.opened.connect(self._show)
-        self.games_page = GamesPage(self.game_profiles, self.lights)
+        self.games_page = GamesPage(self.game_profiles, self.car_rotation, self.lights)
         self._pages = {HOME: (self.home, scroll(self.home)), GAMES: (self.games_page, scroll(self.games_page))}
         for _, area in self._pages.values():
             self.screens.addWidget(area)
@@ -245,8 +248,8 @@ class MainWindow(QMainWindow):
         for d in self.devices:
             if d.known.key == key:
                 d.set_present(present)
-        if key == self.rim.known.key:        # o Painel da base mostra o aro que está nela
-            self.base_view.dashboard.gauge.set_rim(present)
+        # O Painel da base mostra o aro que está nela
+        self.base_view.dashboard.gauge.set_rim(next((d.known.key for d in (self.rim, *self.gamepads) if d.present), ""))
 
     def _disconnect(self):
         if self._confirm_unsaved("desconectar"):
@@ -438,6 +441,7 @@ class MainWindow(QMainWindow):
             return
         self.prefs.setValue("geometry", self.saveGeometry())
         self.shortcuts.close()
+        self.car_rotation.close()
         self.games.close()
         self.board.disconnect()
         self.overlay.close()

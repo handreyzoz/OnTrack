@@ -31,6 +31,7 @@ GLYPHS = {
 DISC = (0x00, 0x18, 0x3C, 0x7E, 0x7E, 0x3C, 0x18, 0x00), (0x00, 0x00, 0x18, 0x3C, 0x3C, 0x18, 0x00, 0x00)
 FRAME = (0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF)
 
+BESIDE = ORANGE          # o carro do lado: a coluna daquela borda inteira
 BRIEF_S = 5.0            # estas podem ficar a volta inteira no jogo: depois disso, a marcha volta
 BRIEF = {readers.GREEN, readers.WHITE}
 
@@ -99,11 +100,21 @@ def _flag(flag: str, age: float) -> bytes | None:
     return None
 
 
-def panel(t: readers.Telemetry, gear: int, flag_age: float, shift: int, now: float) -> bytes:
-    """O painel do iFlag: a bandeira, se houver uma, ou a marcha, que pisca em vermelho na hora de trocar."""
-    picture = _flag(t.flag, flag_age)
-    if picture:
-        return picture
-    if level(t, shift) >= 100:
-        return _paint(_gear(gear), RED if _blink(now, 100, 100) else BLACK)
-    return _paint(_gear(gear), BLUE)
+def _beside(picture: bytes, left: bool, right: bool, over_flag: bool) -> bytes:
+    """Acende a borda do lado em que há um carro. Por cima de uma bandeira, um espaço apagado separa as duas."""
+    colors = {}
+    for on, edge, gap in ((left, 0, 1), (right, SIDE - 1, SIDE - 2)):
+        if on:
+            colors[edge] = BESIDE
+            if over_flag:
+                colors[gap] = BLACK
+    return b"".join(colors.get(i % SIDE, picture[3 * i:3 * i + 3]) for i in range(SIDE * SIDE)) if colors else picture
+
+
+def panel(t: readers.Telemetry, gear: int, flag_age: float, shift: int, now: float, spotter: bool = True) -> bytes:
+    """O painel do iFlag: a bandeira, se houver uma, ou a marcha, que pisca em vermelho na hora de trocar. Nas bordas, os
+    carros que estão do lado."""
+    flag = _flag(t.flag, flag_age)
+    change = level(t, shift) >= 100
+    picture = flag or _paint(_gear(gear), BLUE if not change else RED if _blink(now, 100, 100) else BLACK)
+    return _beside(picture, t.left, t.right, bool(flag)) if spotter else picture

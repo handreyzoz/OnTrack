@@ -47,6 +47,11 @@ def _rim_values(d) -> dict[str, int]:
     return out
 
 
+def _rotations(cars) -> dict[str, int]:
+    p = settings.DEGREES
+    return {car: v for car, v in cars.items() if type(v) is int and p.min <= v <= p.max} if isinstance(cars, dict) else {}
+
+
 def now() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
@@ -57,6 +62,7 @@ class ProfileStore:
         self.profiles: list[Profile] = []
         self.active: str | None = None
         self.games: dict[str, str] = {}          # Game.key: nome do perfil que entra quando o jogo abre
+        self.cars: dict[str, dict[str, int]] = {}        # Game.key: a rotação de cada carro
         self.load()
 
     def load(self):
@@ -69,12 +75,14 @@ class ProfileStore:
         self.active = data.get("active")
         games = data.get("games")
         self.games = {k: v for k, v in games.items() if self.get(v)} if isinstance(games, dict) else {}
+        cars = data.get("cars")
+        self.cars = {k: _rotations(v) for k, v in cars.items()} if isinstance(cars, dict) else {}
 
     def save(self):
         os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"version": VERSION, "active": self.active, "games": self.games,
+            json.dump({"version": VERSION, "active": self.active, "games": self.games, "cars": self.cars,
                        "profiles": [p.to_json() for p in self.profiles]}, f, ensure_ascii=False, indent=2)
         os.replace(tmp, self.path)
 
@@ -116,6 +124,14 @@ class ProfileStore:
         self.games.pop(key, None)
         if name:
             self.games[key] = name
+        self.save()
+
+    def set_car(self, key: str, car: str, rotation: int | None):
+        """A rotação de um carro neste jogo. None: esquece."""
+        cars = self.cars.setdefault(key, {})
+        cars.pop(car, None)                      # o que mudou por último fica no fim
+        if rotation:
+            cars[car] = rotation
         self.save()
 
     def rename(self, old: str, new: str) -> bool:

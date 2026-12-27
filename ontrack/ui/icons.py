@@ -23,6 +23,7 @@ _PATHS = {
     "reset": '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4h4"/>',
     "usb": '<path d="M12 3v14"/><path d="M9 6l3-3 3 3"/><path d="M12 13l-4-2V8M12 15l4-2v-2"/><circle cx="12" cy="19" r="2"/>',
     "play": '<path d="M7 5l12 7-12 7z"/>',
+    "close": '<path d="M6 6l12 12M18 6L6 18"/>',
     "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     "plug": '<path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>',
     "chip": '<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/>',

@@ -1,10 +1,11 @@
-"""Jogos: a telemetria ao vivo do jogo aberto, as luzes do aro e do iFlag e o perfil que entra com cada jogo."""
+"""Jogos: a telemetria ao vivo do jogo aberto, o perfil de cada jogo, a rotação de cada carro e as luzes do aro e do iFlag."""
 
-from PySide6.QtCore import QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QPainter
-from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
-from .. import lights
+from .. import lights, settings
+from ..car_rotation import PER_CAR, CarRotation
 from ..devices.device import BUSY, OFF, ON
 from ..game_profiles import GameProfiles
 from ..games import GAMES, Game, readers
@@ -15,7 +16,7 @@ from .home import StatusDot
 from .led_pictures import LedPicture
 from .pages import Page, grid_of
 from .theme import qc
-from .widgets import SettingCard, StatTile, label, section
+from .widgets import FlowLayout, SettingCard, StatTile, label, section
 
 FLAG_COLORS = {readers.GREEN: theme.GREEN, readers.YELLOW: theme.YELLOW, readers.BLUE: theme.CYAN, readers.RED: theme.RED,
                readers.REPAIR: theme.YELLOW, readers.SLIPPERY: theme.YELLOW}
@@ -70,6 +71,10 @@ class LiveCard(QFrame):
         self.name_lbl = label("", "deviceTitle")
         top.addWidget(self.name_lbl)
         top.addStretch()
+        self.beside_lbl = label("", "chip")
+        self.beside_lbl.setStyleSheet(f"color: {theme.YELLOW};")
+        self.beside_lbl.hide()
+        top.addWidget(self.beside_lbl)
         self.state_lbl = label("", "chip")
         top.addWidget(self.state_lbl)
         lay.addLayout(top)
@@ -100,12 +105,14 @@ class LiveCard(QFrame):
                               "  ·  ".join(filter(None, (t.car, t.track))))
         self.text_lbl.setVisible(bool(self.text_lbl.text()))
         self.live.setVisible(bool(t))
+        self.beside_lbl.setVisible(bool(t and (t.left or t.right)))
         if t:
             self.bar.set_level(t.rpm / t.max_rpm if t.max_rpm > 0 else 0)
             self.rpm.set(str(t.rpm))
             self.rpm.unit.setText(f"de {t.max_rpm} rpm" if t.max_rpm > 0 else "rpm")
             self.gear.set(gear_name(t.gear))
             self.speed.set(str(round(t.speed)))
+            self.beside_lbl.setText("Carros dos dois lados" if t.left and t.right else "Carro à esquerda" if t.left else "Carro à direita")
             self.flag.set(t.flag or "Nenhuma", FLAG_COLORS.get(t.flag) if t.flag else theme.FAINT)
 
 
@@ -147,6 +154,69 @@ class LightsCard(QFrame):
     def draw(self):
         self.bar.set_colors(self.control.bar)
         self.panel.set_colors(self.control.panel)
+
+
+class CarsCard(QFrame):
+    """A rotação do carro de agora e as que estão guardadas."""
+
+    def __init__(self, control: CarRotation):
+        super().__init__()
+        self.setObjectName("card")
+        self.full_row = True
+        self.control = control
+        self.names = {g.key: g.name for g in GAMES}
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 14, 18, 14)
+        lay.setSpacing(10)
+        self.now_lbl = label("", "cardHelp", wrap=True)
+        lay.addWidget(self.now_lbl)
+        self.chips = FlowLayout(8)
+        lay.addLayout(self.chips)
+        control.changed.connect(self.refresh)
+        self.refresh()
+
+    def _now(self) -> str:
+        if not self.control.car:
+            return "Entre num carro e a rotação dele aparece aqui."
+        game, car = self.control.car
+        rotation = self.control.wanted()
+        if not rotation:
+            return f"{car}: usa a rotação de sempre. Mude a rotação agora, e a nova fica guardada para ele."
+        chosen = car in self.control.store.cars.get(game, {})
+        return f"{car}: {settings.DEGREES.text(rotation, {})}, " + ("escolhida por você." if chosen else "a que o jogo informa.")
+
+    def refresh(self):
+        if not self.control.on:
+            self.hide()
+        elif self.parentWidget():        # antes de entrar na tela, mostrar abriria uma janela só dele
+            self.show()
+        self.now_lbl.setText(self._now())
+        while item := self.chips.takeAt(0):
+            item.widget().hide()
+            item.widget().deleteLater()
+        for game, cars in self.control.store.cars.items():
+            for car, rotation in reversed(cars.items()):
+                self.chips.addWidget(self._chip(game, car, rotation))
+
+    def _chip(self, game: str, car: str, rotation: int) -> QFrame:
+        chip = QFrame(self)
+        chip.setObjectName("carChip")
+        chip.setToolTip(self.names.get(game, ""))
+        row = QHBoxLayout(chip)
+        row.setContentsMargins(12, 5, 6, 5)
+        row.setSpacing(8)
+        row.addWidget(label(car))
+        row.addWidget(label(settings.DEGREES.text(rotation, {}), "muted"))
+        forget = QToolButton()
+        forget.setObjectName("reset")
+        forget.setIcon(icons.icon("close", theme.MUTED, 12))
+        forget.setIconSize(QSize(12, 12))
+        forget.setCursor(Qt.CursorShape.PointingHandCursor)
+        forget.setToolTip("Esquecer a rotação deste carro")
+        forget.setAccessibleName(f"Esquecer a rotação do {car}")
+        forget.clicked.connect(lambda: self.control.forget(game, car))
+        row.addWidget(forget)
+        return chip
 
 
 class ProfileCombo(QComboBox):
@@ -200,12 +270,12 @@ class GameCard(QFrame):
 
 class GamesPage(Page):
     title = "Jogos"
-    subtitle = "O OnTrack reconhece o jogo, lê a telemetria, acende as luzes e troca o perfil."
+    subtitle = "O OnTrack reconhece o jogo e o carro, acende as luzes e troca o perfil e a rotação."
 
     links_changed = Signal()
     FRAME_MS = 40                        # a telemetria chega mais rápido do que o olho precisa na tela
 
-    def __init__(self, profiles: GameProfiles, control: Lights):
+    def __init__(self, profiles: GameProfiles, cars: CarRotation, control: Lights):
         super().__init__()
         self.profiles, self.watcher, self.store = profiles, profiles.watcher, profiles.store
         self.body.addWidget(section("Agora"))
@@ -220,10 +290,14 @@ class GamesPage(Page):
             c.chosen.connect(self._choose)
         self.body.addLayout(grid_of(self.cards))
         self.body.addSpacing(6)
+        self.body.addWidget(section("Rotação de cada carro"))
+        self.cars = CarsCard(cars)
+        self.body.addLayout(grid_of([self._wide(SettingCard(PER_CAR, cars)), self.cars]))
+        self.body.addSpacing(6)
         self.body.addWidget(section("Luzes do aro e do iFlag"))
         self.lights = LightsCard(control)
         self.body.addLayout(grid_of([SettingCard(lights.SOURCE, control), self.lights, SettingCard(lights.FIRST, control),
-                                     SettingCard(lights.SHIFT, control)]))
+                                     SettingCard(lights.SHIFT, control), self._wide(SettingCard(lights.SPOTTER, control))]))
         self.body.addStretch()
 
         self._frame = QTimer(self, singleShot=True, interval=self.FRAME_MS, timeout=self._refresh_live)
@@ -233,6 +307,11 @@ class GamesPage(Page):
         for device in (profiles.board, profiles.rim):
             device.state_changed.connect(lambda _: self.refresh())
         self.refresh()
+
+    @staticmethod
+    def _wide(card: SettingCard) -> SettingCard:
+        card.full_row = True
+        return card
 
     def showEvent(self, e):
         super().showEvent(e)

@@ -431,8 +431,11 @@ WINDOW = textwrap.dedent("""
     snap("end")
     fake = FakeRim(idle=3)
     app_link.open_channel = lambda known: fake
-    win._on_usb("aro", True)
-    out["gauge"] = win.base_view.dashboard.gauge.rim
+    gauge = win.base_view.dashboard.gauge
+    out["gauge"] = [gauge.rim]
+    for key, present in (("hypr", True), ("aro", True), ("hypr", False)):
+        win._on_usb(key, present)
+        out["gauge"].append(gauge.rim)
     QTest.mouseClick(win.home.cards[1], Qt.MouseButton.LeftButton)
     win.nav_buttons["aro"].click()
     view = win.rim_view
@@ -477,7 +480,7 @@ class WindowTest(unittest.TestCase):
         self.assertEqual(got["estop"], 1)                                    # Parar motor vale no Início
         check("chip", title=base, page="Perfis")
         check("end", actions=False, status="Desconectada", disconnect=False)
-        self.assertTrue(got["gauge"])                                        # o Painel troca a foto
+        self.assertEqual(got["gauge"], ["", "hypr", "aro", "aro"])           # o Painel mostra o aro que está ligado
         self.assertTrue(got["waiting"])
         self.assertEqual(got["rim"], [devices.RIM.name, False, True, "Conectado"])
         self.assertEqual(got["glow"], [1, 4])

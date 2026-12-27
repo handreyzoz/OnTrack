@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QFrame, QGraphicsO
 
 from .. import settings
 from ..board import CONNECTED, Board
+from ..devices import F499, HYPR, RIM
 from . import formula_wheel, icons, theme
 from .theme import qc
 
@@ -354,6 +355,8 @@ class SettingCard(QFrame):
 class WheelGauge(QWidget):
     """Volante que gira junto com o real, com arco mostrando a posição dentro da rotação."""
 
+    WHEELS = {F499.key: formula_wheel.F499, HYPR.key: formula_wheel.HYPR}
+
     def __init__(self):
         super().__init__()
         self.angle = 0.0
@@ -361,13 +364,14 @@ class WheelGauge(QWidget):
         self.torque = 0.0
         self.active = False
         self.tele: dict = {}
-        self.rim = False                        # mostra o aro USB no lugar do volante de sempre
+        self.rim = ""                           # Known.key do aro que está na base; vazio: mostra o servo dela
         self.setMinimumSize(260, 260)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
-    def set_rim(self, connected: bool):
-        self.rim = connected
-        self.update()
+    def set_rim(self, key: str):
+        if key != self.rim:
+            self.rim = key
+            self.update()
 
     def set_angle(self, angle: float, rng: int, torque: float = 0.0, active: bool = True, tele: dict | None = None):
         self.angle, self.range, self.torque, self.active = angle, max(rng, 1), torque, active
@@ -409,21 +413,25 @@ class WheelGauge(QWidget):
         p.setBrush(qc(theme.TEXT))
         p.drawEllipse(dot, 4.5, 4.5)
 
-        # foto do aro USB ou do volante estilo fórmula, girando junto com o real
-        r = R - 14
+        # a foto do aro ou do servo, girando junto com o real
+        r, dpr = R - 14, self.devicePixelRatioF()
+        now = self.angle, self.torque, self.active, self.tele
+        wheel = self.WHEELS.get(self.rim)
         p.save()
         p.translate(c)
+        if not self.rim and formula_wheel.photo(formula_wheel.BASE_PATH):
+            formula_wheel.draw_base(p, (r - 6) / formula_wheel.BASE_EXTENT, dpr, *now)     # não encosta nas marcas do arco
+            p.restore()
+            return
         p.rotate(self.angle)
-        if self.rim and formula_wheel.photo(formula_wheel.RIM_PATH):
-            formula_wheel.draw_rim(p, r / formula_wheel.RIM_EXTENT, self.devicePixelRatioF(),
-                                   self.angle, self.torque, self.active, self.tele)
-        elif formula_wheel.photo():
-            formula_wheel.draw_photo(p, r / formula_wheel.PHOTO_EXTENT, self.devicePixelRatioF(),
-                                     self.angle, self.torque, self.active, self.tele)
+        if wheel and formula_wheel.photo(wheel.path):
+            formula_wheel.draw_photo(p, wheel, r / wheel.extent, dpr, *now)
+        elif self.rim == RIM.key and formula_wheel.photo(formula_wheel.RIM_PATH):
+            formula_wheel.draw_rim(p, r / formula_wheel.RIM_EXTENT, dpr, *now)
         else:  # sem a foto, o volante desenhado em código
             k = r / formula_wheel.EXTENT
             p.scale(k, k)
-            formula_wheel.draw(p, self.angle, self.torque, self.active, self.tele)
+            formula_wheel.draw(p, *now)
         p.restore()
 
 
