@@ -18,7 +18,7 @@ from ontrack.devices.gamepad import GamepadDevice, GamepadLink
 from ontrack.devices.rim import RimDevice
 from ontrack.hotkeys import ALT, CTRL, SHIFT, Hotkeys, Key
 from ontrack.rotation import KEY, Notice, Rotation
-from ontrack.shortcuts import ROTATION_DOWN, ROTATION_UP, Button, Shortcuts
+from ontrack.shortcuts import ROTATION_DOWN, ROTATION_UP, Buttons, Shortcuts
 from tests.test_devices import FakeRim
 from tests.test_gamepad import FakePad
 
@@ -223,16 +223,94 @@ class ShortcutsTest(unittest.TestCase):
     def test_button_of_the_rim_even_with_a_short_touch(self):
         self.connect_rim()
         self.shortcuts.capture(ROTATION_UP)
-        self.fake.say({"state": {"btn": 1 << 9, "simhub": False}})
+        self.press_rim((10,), ())
         self.assertTrue(wait_for(lambda: self.shortcuts.bindings[ROTATION_UP]))
-        self.assertEqual(self.shortcuts.bindings[ROTATION_UP], Button("aro", 10))
-        self.assertEqual(self.shortcuts.name(Button("aro", 10)), "Aro OnTrack  ·  Encoder 1, horário")
+        self.assertEqual(self.shortcuts.bindings[ROTATION_UP], Buttons.of("aro", 10))
+        self.assertEqual(self.shortcuts.name(Buttons.of("aro", 10)), "Aro OnTrack  ·  Encoder 1, horário")
         self.assertEqual(self.fired, [])                   # o toque que define não troca nada
         for btn in (0, 1 << 9, 0, 1 << 9, 1 << 9 | 1, 0):
             self.fake.say({"state": {"btn": btn, "simhub": False}})
         self.assertTrue(wait_for(lambda: len(self.fired) == 2))
         pause(0.1)
         self.assertEqual(self.fired, [ROTATION_UP] * 2)    # segurar não repete
+
+    def press_rim(self, *states: tuple[int, ...]):
+        """Cada estado: os botões apertados. O 7 é o clique do encoder 1; 11 e 12, os giros do 2."""
+        for numbers in states:
+            self.fake.say({"state": {"btn": Buttons.of("aro", *numbers).mask, "simhub": False}})
+
+    def test_hold_one_and_turn_the_other(self):
+        self.connect_rim()
+        seen = []
+        self.shortcuts.changed.connect(lambda: seen.append(self.shortcuts.chord))
+        self.shortcuts.capture(ROTATION_UP)
+        self.press_rim((7,), (7, 12), (7,), (7, 12), (7,))       # continuou girando depois de definir
+        self.assertTrue(wait_for(lambda: self.shortcuts.bindings[ROTATION_UP]))
+        pause(0.15)
+        combo = Buttons.of("aro", 7, 12)
+        self.assertEqual((self.shortcuts.bindings[ROTATION_UP], self.fired), (combo, []))
+        self.assertIn(Buttons.of("aro", 7), seen)          # a tela mostra o que já está apertado
+        self.assertEqual(self.shortcuts.name(combo), "Aro OnTrack  ·  Encoder 1, clique + Encoder 2, horário")
+        self.shortcuts.bind(ROTATION_DOWN, Buttons.of("aro", 7, 11))
+        self.press_rim((), (12,), (), (7,), ())             # um sozinho não vale
+        pause(0.15)
+        self.assertEqual(self.fired, [])
+        self.press_rim((7,), (7, 12), (7,), (7, 12), (7,), (7, 11), (7,), ())
+        self.assertTrue(wait_for(lambda: len(self.fired) == 3))
+        self.assertEqual(self.fired, [ROTATION_UP, ROTATION_UP, ROTATION_DOWN])
+
+    def test_the_order_does_not_matter_and_the_combination_beats_the_button_alone(self):
+        self.connect_rim()
+        self.shortcuts.bind(ROTATION_UP, Buttons.of("aro", 3, 4))
+        self.shortcuts.bind(ROTATION_DOWN, Buttons.of("aro", 12))
+        self.press_rim((4,), (3, 4), (), (3,), (3, 4), ())
+        self.assertTrue(wait_for(lambda: self.fired == [ROTATION_UP] * 2))
+        self.press_rim((1, 12), ())                         # com a borboleta apertada, o botão sozinho ainda vale
+        self.assertTrue(wait_for(lambda: self.fired[2:] == [ROTATION_DOWN]))
+        self.shortcuts.bind(ROTATION_UP, Buttons.of("aro", 7, 12))
+        self.press_rim((7,), (7, 12), ())
+        self.assertTrue(wait_for(lambda: self.fired[3:] == [ROTATION_UP]))
+        pause(0.1)
+        self.assertEqual(len(self.fired), 4)
+
+    def test_combination_on_a_rim_of_another_brand_with_a_touch_shorter_than_a_frame(self):
+        self.shortcuts.capture(ROTATION_UP)
+        self.assertTrue(wait_for(lambda: self.pad.layout))
+        pause(Shortcuts.SETTLE_S + 0.05)
+        self.pads[0].press(0b1, 0b101, 0b1)
+        self.assertTrue(wait_for(lambda: self.shortcuts.bindings[ROTATION_UP] == Buttons.of("f499", 1, 3)))
+        self.assertEqual(self.shortcuts.name(Buttons.of("f499", 1, 3)), "Pokornyi F499  ·  botões 1 + 3")
+        self.pads[0].press(0, 0b1, 0b101, 0b1, 0)
+        self.assertTrue(wait_for(lambda: self.fired == [ROTATION_UP]))
+
+    def hides(self):
+        return [m["hide"] for m in self.fake.got if "hide" in m]
+
+    def test_the_rim_hides_only_combinations_from_the_game(self):
+        up, down = Buttons.of("aro", 7, 12), Buttons.of("aro", 7, 11)
+        self.shortcuts.bind(ROTATION_UP, up)                # antes de o aro conectar
+        self.connect_rim()
+        self.assertEqual(self.hides(), [[up.mask]])
+        self.shortcuts.bind(ROTATION_DOWN, down)
+        self.assertTrue(wait_for(lambda: self.hides()[-1] == [down.mask, up.mask]))
+        self.rim._hide_timer.start(150)                     # o aro esquece se ninguém repetir
+        self.assertTrue(wait_for(lambda: self.hides()[-2:] == [[down.mask, up.mask]] * 2))
+        self.shortcuts.bind(ROTATION_UP, Buttons.of("aro", 5))
+        self.assertTrue(wait_for(lambda: self.hides()[-1] == [down.mask]))
+        self.shortcuts.close()
+        self.rim.close()                                    # o app fechou logo depois: o aro fica sabendo
+        self.assertEqual(self.hides()[-1], [])
+        self.assertFalse(self.rim._hide_timer.isActive())
+
+    def test_old_firmware_and_pokornyi_are_not_asked_to_hide(self):
+        self.shortcuts.bind(ROTATION_UP, Buttons.of("aro", 7, 12))
+        self.shortcuts.bind(ROTATION_DOWN, Buttons.of("f499", 1, 2))
+        self.fake.info["fw"] = "2.6.2"
+        self.connect_rim()
+        self.rim._send_hidden()
+        pause(0.2)
+        self.assertFalse(self.rim.hides)
+        self.assertEqual(self.hides(), [])
 
     def test_the_demo_rim_presses_buttons_by_itself_and_does_not_count(self):
         self.shortcuts.capture(ROTATION_UP)
@@ -247,19 +325,19 @@ class ShortcutsTest(unittest.TestCase):
         self.assertTrue(wait_for(lambda: self.pad.layout))
         self.shortcuts.cancel()
         self.assertTrue(self.pads[0].closed)
-        self.shortcuts.bind(ROTATION_DOWN, Button("f499", 3))
+        self.shortcuts.bind(ROTATION_DOWN, Buttons.of("f499", 3))
         self.assertTrue(wait_for(lambda: self.pad.layout))
         self.pad.watch(True)
         self.pad.watch(False)                              # sair da tela de botões não corta o atalho
         pause(Shortcuts.SETTLE_S + 0.05)
         self.pads[1].press(0b100, 0)
         self.assertTrue(wait_for(lambda: self.fired == [ROTATION_DOWN]))
-        self.assertEqual(self.shortcuts.name(Button("f499", 3)), "Pokornyi F499  ·  botão 3")
+        self.assertEqual(self.shortcuts.name(Buttons.of("f499", 3)), "Pokornyi F499  ·  botão 3")
         self.shortcuts.bind(ROTATION_DOWN, None)
         self.assertTrue(self.pads[1].closed)
 
     def test_a_switch_already_on_when_the_rim_opens_is_not_a_touch(self):
-        self.shortcuts.bind(ROTATION_UP, Button("f499", 5))
+        self.shortcuts.bind(ROTATION_UP, Buttons.of("f499", 5))
         self.assertTrue(wait_for(lambda: self.pad.layout))
         self.pads[0].press(0b10000)
         pause(Shortcuts.SETTLE_S + 0.05)
@@ -271,17 +349,21 @@ class ShortcutsTest(unittest.TestCase):
 
     def test_one_trigger_one_action_and_it_is_remembered(self):
         self.shortcuts.bind(ROTATION_UP, F9)
-        self.shortcuts.bind(ROTATION_DOWN, Button("aro", 9))
+        self.shortcuts.bind(ROTATION_DOWN, Buttons.of("aro", 9))
         self.make()
-        self.assertEqual(self.shortcuts.bindings, {ROTATION_UP: F9, ROTATION_DOWN: Button("aro", 9)})
+        self.assertEqual(self.shortcuts.bindings, {ROTATION_UP: F9, ROTATION_DOWN: Buttons.of("aro", 9)})
         self.assertEqual(self.shortcuts._hotkeys.keys, {F9})
         self.shortcuts.bind(ROTATION_DOWN, F9)
         self.assertEqual(self.shortcuts.bindings, {ROTATION_UP: None, ROTATION_DOWN: F9})
         self.make()
         self.assertEqual(self.shortcuts.bindings, {ROTATION_UP: None, ROTATION_DOWN: F9})
+        self.shortcuts.bind(ROTATION_UP, Buttons.of("aro", 12, 7))
+        self.assertEqual(self.prefs["shortcuts/rotation_up"], "aro:7+12")
+        self.make()
+        self.assertEqual(self.shortcuts.bindings[ROTATION_UP], Buttons.of("aro", 7, 12))
 
     def test_strange_preferences_mean_no_shortcut(self):
-        for text in ("", None, "aro", "aro:x", "tecla:1", ":"):
+        for text in ("", None, "aro", "aro:x", "aro:", "aro:0", "aro:7+", "tecla:1", "tecla:1:x", ":"):
             self.assertIsNone(shortcuts.from_text(text), text)
 
 

@@ -1,9 +1,10 @@
-"""Aba Atalhos: o botão ou a tecla de cada ação, e a lista de rotações."""
+"""Aba Atalhos: os botões ou a tecla de cada ação, e a lista de rotações."""
 
 from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtWidgets import QHBoxLayout, QInputDialog, QPushButton, QToolButton, QVBoxLayout, QWidget
 
 from .. import settings
+from ..board import CONNECTED
 from ..hotkeys import Key
 from ..rotation import Rotation
 from ..shortcuts import ROTATION_DOWN, ROTATION_UP, Shortcuts
@@ -59,20 +60,22 @@ class ShortcutRow(QWidget):
     def refresh(self):
         trigger = self.shortcuts.bindings[self.action]
         refused = not self.capturing and self.shortcuts.refused(self.action)
-        self.trigger_lbl.setText("Aperte um botão do aro ou uma tecla…" if self.capturing else
+        chord = self.capturing and self.shortcuts.name(self.shortcuts.chord)
+        self.trigger_lbl.setText(f"{chord} + …" if chord else "Aperte um botão do aro ou uma tecla…" if self.capturing else
                                  self.shortcuts.name(trigger) or "Sem atalho")
         self.set_btn.setText("Cancelar" if self.capturing else "Trocar" if trigger else "Definir")
         self.clear_btn.setVisible(bool(trigger) and not self.capturing)
         self.warn("Outro programa já usa esta tecla. Escolha outra." if refused else "")
 
     def warn(self, text: str):
-        self.help_lbl.setText(text or self._help)
+        usual = "Para combinar, segure um botão e aperte ou gire o outro." if self.capturing else self._help
+        self.help_lbl.setText(text or usual)
         self.help_lbl.setStyleSheet(f"color: {theme.YELLOW};" if text else "")
 
 
 class ShortcutsPage(Page):
     title = "Atalhos"
-    subtitle = "Mude a rotação com o jogo aberto, por um botão do aro ou uma tecla."
+    subtitle = "Mude a rotação com o jogo aberto, por botões do aro ou uma tecla."
 
     def __init__(self, shortcuts: Shortcuts, rotation: Rotation, overlay: Overlay):
         super().__init__()
@@ -88,8 +91,10 @@ class ShortcutsPage(Page):
         ]
         for row in self.rows:
             lay.addWidget(row)
-        lay.addWidget(label("Com um atalho só, ele dá a volta na lista. O jogo também recebe o botão do aro: use um que "
-                            "esteja livre nele. Uma tecla fica só para o OnTrack enquanto ele estiver aberto.", "faint", wrap=True))
+        lay.addWidget(label("Com um atalho só, ele dá a volta na lista. Uma tecla fica só para o OnTrack enquanto ele estiver "
+                            "aberto. Já os botões do aro também chegam ao jogo: use os que estejam livres nele.", "faint", wrap=True))
+        self.hide_lbl = label("", "faint", wrap=True)
+        lay.addWidget(self.hide_lbl)
         self.body.addWidget(box)
 
         box = card()
@@ -133,9 +138,21 @@ class ShortcutsPage(Page):
         self.body.addWidget(label("A troca vale na hora. Para continuar depois de desligar a base, use Gravar na placa.", "faint", wrap=True))
         self.body.addStretch()
 
+        shortcuts.rim.state_changed.connect(self._say_what_the_game_sees)
+        shortcuts.rim.info_changed.connect(self._say_what_the_game_sees)
+        self._say_what_the_game_sees()
         shortcuts.changed.connect(self._follow_capture)
         rotation.steps_changed.connect(self._fill_steps)
         self._fill_steps()
+
+    def _say_what_the_game_sees(self):
+        rim = self.shortcuts.rim
+        self.hide_lbl.setText(
+            "O aro OnTrack esconde as combinações do jogo. O botão que você segura só chega ao jogo quando é solto, e só se "
+            "não virou combinação." if rim.hides else
+            f"O aro OnTrack pode esconder as combinações do jogo com o firmware {rim.HIDE_SINCE}: atualize na aba Firmware dele."
+            if rim.state == CONNECTED else "")
+        self.hide_lbl.setVisible(bool(self.hide_lbl.text()))
 
     # ---------- a lista ----------
 

@@ -1,4 +1,4 @@
-"""Atalhos: um botão de aro ou uma tecla que faz algo no OnTrack com o jogo aberto."""
+"""Atalhos: botões de um aro ou uma tecla que fazem algo no OnTrack com o jogo aberto."""
 
 import time
 from dataclasses import dataclass
@@ -14,26 +14,37 @@ ACTIONS = (ROTATION_UP, ROTATION_DOWN)
 
 
 @dataclass(frozen=True)
-class Button:
+class Buttons:
+    """Um botão, ou mais de um do mesmo aro apertados juntos."""
     device: str                          # Known.key
-    number: int                          # como o jogo vê: o primeiro é o 1
+    mask: int                            # bit 0 = botão 1, com os números que o jogo vê
+
+    @staticmethod
+    def of(device: str, *numbers: int) -> "Buttons":
+        return Buttons(device, sum(1 << n - 1 for n in set(numbers)))
+
+    @property
+    def numbers(self) -> list[int]:
+        return [n + 1 for n in range(self.mask.bit_length()) if self.mask >> n & 1]
 
 
-Trigger = Button | Key
+Trigger = Buttons | Key
 
 
 def to_text(trigger: Trigger | None) -> str:
     if isinstance(trigger, Key):
         return f"tecla:{trigger.mods}:{trigger.code}"
-    return f"{trigger.device}:{trigger.number}" if trigger else ""
+    return f"{trigger.device}:{'+'.join(map(str, trigger.numbers))}" if trigger else ""
 
 
 def from_text(text: str) -> Trigger | None:
-    source, *numbers = str(text or "").split(":")
+    source, _, rest = str(text or "").partition(":")
     try:
-        numbers = [int(n) for n in numbers]
-        return Key(numbers[1], numbers[0]) if source == "tecla" else Button(source, numbers[0]) if source else None
-    except (ValueError, IndexError):
+        if source == "tecla":
+            mods, code = map(int, rest.split(":"))
+            return Key(code, mods)
+        return Buttons.of(source, *map(int, rest.split("+"))) if source else None
+    except ValueError:
         return None
 
 
@@ -48,10 +59,12 @@ class Shortcuts(QObject):
         self.prefs, self.rim, self.gamepads = prefs, rim, gamepads
         self.capturing: str | None = None        # a ação esperando um botão ou tecla
         self.bindings = {a: from_text(prefs.value(f"shortcuts/{a}", "")) for a in ACTIONS}
+        self.chord: Buttons | None = None        # o que já foi apertado para ela
         self._held: dict[str, int] = {}
+        self._muted: dict[str, int] = {}         # ainda apertados desde a escolha do atalho: não contam
         self._opened: dict[str, float] = {}
         self._hotkeys = hotkeys or Hotkeys(self)
-        self._hotkeys.pressed.connect(self._on_trigger)
+        self._hotkeys.pressed.connect(self._on_key)
         rim.state_changed.connect(lambda _: self._forget(rim.known.key))
         rim.pressed_changed.connect(lambda pressed: rim.demo or self._on_buttons(rim.known.key, pressed, pressed))
         for g in gamepads:
@@ -62,18 +75,19 @@ class Shortcuts(QObject):
     def close(self):
         self.cancel()
         self._hotkeys.close()
+        self.rim.hide_from_game([])
 
     # ---------- escolher ----------
 
     def capture(self, action: str):
-        """O próximo botão ou tecla vira o atalho desta ação."""
-        self.capturing = action
+        """A próxima tecla vira o atalho desta ação, ou os botões apertados até soltar um deles."""
+        self.capturing, self.chord = action, None
         self._listen()
         self.changed.emit()
 
     def cancel(self):
         if self.capturing:
-            self.capturing = None
+            self.capturing = self.chord = None
             self._listen()
             self.changed.emit()
 
@@ -82,7 +96,7 @@ class Shortcuts(QObject):
             if a == action or trigger and self.bindings[a] == trigger:       # um botão, uma ação
                 self.bindings[a] = trigger if a == action else None
                 self.prefs.setValue(f"shortcuts/{a}", to_text(self.bindings[a]))
-        self.capturing = None
+        self.capturing = self.chord = None
         self._listen()
         self.changed.emit()
 
@@ -95,38 +109,65 @@ class Shortcuts(QObject):
             return trigger.name
         if not trigger:
             return ""
-        if trigger.device == self.rim.known.key and trigger.number <= len(self.rim.buttons):
-            return f"{self.rim.known.name}  ·  {self.rim.buttons[trigger.number - 1]}"
         names = {d.known.key: d.known.name for d in (self.rim, *self.gamepads)}
-        return f"{names.get(trigger.device, trigger.device)}  ·  botão {trigger.number}"
+        numbers, known = trigger.numbers, self.rim.buttons if trigger.device == self.rim.known.key else []
+        if numbers[-1] <= len(known):
+            buttons = " + ".join(known[n - 1] for n in numbers)
+        else:
+            buttons = ("botões " if len(numbers) > 1 else "botão ") + " + ".join(map(str, numbers))
+        return f"{names.get(trigger.device, trigger.device)}  ·  {buttons}"
 
     # ---------- ouvir ----------
 
     def _listen(self):
         triggers = {t for t in self.bindings.values() if t}
         self._hotkeys.set_keys({t for t in triggers if isinstance(t, Key)})
-        used = {t.device for t in triggers if isinstance(t, Button)}
+        self.rim.hide_from_game([t.mask for t in triggers if isinstance(t, Buttons) and t.device == self.rim.known.key
+                                 and len(t.numbers) > 1])
+        used = {t.device for t in triggers if isinstance(t, Buttons)}
         for g in self.gamepads:          # o aro de outra marca só é lido se for preciso
             g.watch(bool(self.capturing) or g.known.key in used, "atalhos")
 
     def _forget(self, device: str):
-        self._held[device] = 0
+        self._held[device] = self._muted[device] = 0
+        if self.chord and self.chord.device == device:
+            self.chord = None
         self._opened[device] = time.monotonic()
 
     def _on_buttons(self, device: str, pressed: int, touched: int):
         """`touched` inclui os que foram soltos antes de dar tempo de ver."""
-        new, self._held[device] = touched & ~self._held.get(device, 0), pressed
+        down = touched | pressed
+        new, self._held[device] = down & ~self._held.get(device, 0), pressed
+        muted = self._muted[device] = self._muted.get(device, 0) & pressed
         if time.monotonic() - self._opened.get(device, 0.0) < self.SETTLE_S:
             return
-        while new:
-            number = new.bit_length()
-            new &= ~(1 << number - 1)
-            self._on_trigger(Button(device, number))
-
-    def _on_trigger(self, trigger: Trigger):
         if self.capturing:
-            self.bind(self.capturing, trigger)
+            self._add_to_chord(device, new, pressed)
+            return
+        # Apertados juntos, em qualquer ordem. Quem segura um e gira o outro dispara a cada giro.
+        hits = {a: b.mask for a, b in self.bindings.items() if isinstance(b, Buttons) and b.device == device
+                and b.mask & new and b.mask & down == b.mask and not b.mask & muted}
+        for action, mask in hits.items():
+            if not any(mask != other and mask & other == mask for other in hits.values()):     # a combinação ganha do botão sozinho
+                self.fired.emit(action)
+
+    def _add_to_chord(self, device: str, new: int, pressed: int):
+        """Junta o que for apertado. Soltar qualquer um deles fecha a escolha."""
+        if new:
+            before = self.chord.mask if self.chord and self.chord.device == device else 0
+            self.chord = Buttons(device, before | new)
+        if not self.chord or self.chord.device != device:
+            return
+        if self.chord.mask & ~pressed:
+            self._muted[device] = pressed
+            self.bind(self.capturing, self.chord)
+        elif new:
+            self.changed.emit()
+
+    def _on_key(self, key: Key):
+        if self.capturing:
+            self.bind(self.capturing, key)
             return
         for action, bound in self.bindings.items():
-            if bound == trigger:
+            if bound == key:
                 self.fired.emit(action)

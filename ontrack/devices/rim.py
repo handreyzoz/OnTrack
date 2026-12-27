@@ -2,8 +2,9 @@
 
 from functools import partial
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 
+from ..board import CONNECTED
 from ..settings import CHOICE, TOGGLE
 from ..updater import parse_version
 from . import RIM
@@ -47,12 +48,17 @@ def button_names(total: int, encoders: int, firmware: str) -> list[str]:
 class RimDevice(OnTrackDevice):
     PARAMS = PARAMS
     TEST_MS = 9000
+    HIDE_SINCE = "2.7.0"                  # o firmware que sabe esconder combinações do jogo
+    HIDE_MS = 5000                        # ele esquece em 12 s: se o OnTrack fechar, o jogo volta a ver tudo
 
     pressed_changed = Signal(int)         # bit 0 = botão 1
 
     def __init__(self, parent: QObject | None = None, link=None, update_link=None):
         super().__init__(RIM, DemoRimLink, parent, link, update_link)
         self.pressed = 0
+        self._hidden: list[int] = []
+        self._hide_timer = QTimer(self, interval=self.HIDE_MS, timeout=self._send_hidden)
+        self.state_changed.connect(lambda _: self._hidden and self._send_hidden())
 
     def _forget(self):
         super()._forget()
@@ -71,6 +77,24 @@ class RimDevice(OnTrackDevice):
     @property
     def buttons(self) -> list[str]:
         return button_names(self.info.get("buttons", 0), self.info.get("encoders", 0), self.info.get("fw", ""))
+
+    # ---------- o que o jogo não vê ----------
+
+    @property
+    def hides(self) -> bool:
+        return self.state == CONNECTED and parse_version(self.info.get("fw", "")) >= parse_version(self.HIDE_SINCE)
+
+    def hide_from_game(self, combos: list[int]):
+        """Combinações de botões que são atalho aqui. Em cada uma, o bit 0 é o botão 1."""
+        combos = sorted(set(combos))
+        if combos != self._hidden:
+            self._hidden = combos
+            self._send_hidden()
+            (self._hide_timer.start if combos else self._hide_timer.stop)()
+
+    def _send_hidden(self):
+        if self.hides:
+            self._link.hide(self._hidden)
 
     # ---------- perfis ----------
 

@@ -2,6 +2,7 @@
 
 #include <ArduinoJson.h>
 
+#include "combos.h"
 #include "config.h"
 #include "inputs.h"
 #include "leds.h"
@@ -133,6 +134,15 @@ static void handleMessage(const char* line) {
   if (doc["game"].is<int>()) {  // repetido a cada 5 s, por isso não tem resposta
     known = true;
     ledsGame(doc["game"].as<int>() != 0, millis());
+  }
+
+  if (doc["hide"].is<JsonArray>()) {  // idem
+    known = true;
+    uint32_t combos[MAX_COMBOS];
+    uint8_t count = 0;
+    for (JsonVariant v : doc["hide"].as<JsonArray>())
+      if (v.is<uint32_t>() && count < MAX_COMBOS) combos[count++] = v.as<uint32_t>();
+    combosSet(combos, count, millis());
   }
 
   if (!known) sendWord("erro", "desconhecido");

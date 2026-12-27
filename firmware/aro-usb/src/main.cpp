@@ -4,6 +4,7 @@
 #include <IWatchdog.h>
 
 #include "app_channel.h"
+#include "combos.h"
 #include "config.h"
 #include "inputs.h"
 #include "leds.h"
@@ -31,7 +32,7 @@ void loop() {
   usbTask();
   const uint32_t now = millis();
   const uint32_t buttons = inputsRead(now);
-  usbSendButtons(buttons);
+  usbSendButtons(combosFilter(buttons, WAITING_BUTTONS, sEncMs, now));
   ledsLoop(now, usbSuspended());
   appLoop(now, buttons);
   settingsLoop(now);

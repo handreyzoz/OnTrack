@@ -1,5 +1,6 @@
 #include "inputs.h"
 
+#include "combos.h"
 #include "settings.h"
 
 static uint32_t stableBits = 0;  // botões já sem trepidação
@@ -18,6 +19,11 @@ struct Pulse {
   uint32_t until;
 };
 static Pulse pulses[2 * ENCODER_COUNT];
+
+// Os toques saem em fila, mais devagar do que a mão gira. Um botão de combinação solto antes de ela acabar espera
+// por ela, senão os últimos giros sairiam sem ele.
+static uint32_t lateBits = 0;
+static uint32_t lateUntil[BUTTON_COUNT];
 
 void inputsBegin() {
   for (uint32_t pin : BUTTON_PINS) pinMode(pin, INPUT_PULLUP);
@@ -78,8 +84,37 @@ static uint32_t pulseBits(uint32_t now) {
   return bits;
 }
 
+// Quanto falta para saírem os toques que já estão na fila destes giros
+static uint32_t queueMs(uint32_t turns, uint32_t now) {
+  uint32_t longest = 0;
+  for (uint8_t k = 0; k < 2 * ENCODER_COUNT; k++) {
+    const Pulse& p = pulses[k];
+    if (!((turns >> (BUTTON_COUNT + k)) & 1) || (!p.on && !p.queued)) continue;
+    const int32_t left = p.until - now;
+    const uint32_t ms = (left > 0 ? left : 0) + 2 * sEncMs * p.queued - (p.on ? 0 : sEncMs);
+    if (ms > longest) longest = ms;
+  }
+  return longest;
+}
+
+static void keepLate(uint32_t released, uint32_t now) {
+  for (uint8_t i = 0; i < BUTTON_COUNT; i++) {
+    const uint32_t bit = 1UL << i;
+    if (released & WAITING_BUTTONS & bit) {
+      if (const uint32_t ms = queueMs(combosWith(bit), now)) {
+        lateBits |= bit;
+        lateUntil[i] = now + ms;
+      }
+    } else if ((lateBits & bit) && (int32_t)(now - lateUntil[i]) >= 0) {
+      lateBits &= ~bit;
+    }
+  }
+}
+
 uint32_t inputsRead(uint32_t now) {
+  const uint32_t before = stableBits;
   readButtons(now);
   readEncoders();
-  return stableBits | pulseBits(now);
+  keepLate(before & ~stableBits, now);
+  return stableBits | lateBits | pulseBits(now);
 }
