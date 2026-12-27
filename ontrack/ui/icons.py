@@ -6,6 +6,7 @@ from PySide6.QtSvg import QSvgRenderer
 
 _PATHS = {
     "home": '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-6h4v6"/>',
+    "flag": '<path d="M5 21V4"/><path d="M5 5h14l-3 4.5 3 4.5H5"/>',
     "dashboard": '<path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-5"/><circle cx="12" cy="15" r="1.4"/><path d="M4 19h16"/>',
     "wheel": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.5 10.5h6M14.5 10.5h6M12 14.5V21"/>',
     "effects": '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
@@ -17,6 +18,7 @@ _PATHS = {
     "plus": '<path d="M12 5v14M5 12h14"/>',
     "import": '<path d="M12 3v12M7.5 10.5L12 15l4.5-4.5"/><path d="M4 15v4h16v-4"/>',
     "export": '<path d="M12 15V3M7.5 7.5L12 3l4.5 4.5"/><path d="M4 15v4h16v-4"/>',
+    "down": '<path d="M7 10l5 5 5-5"/>',
     "more": '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     "reset": '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4h4"/>',
     "usb": '<path d="M12 3v14"/><path d="M9 6l3-3 3 3"/><path d="M12 13l-4-2V8M12 15l4-2v-2"/><circle cx="12" cy="19" r="2"/>',

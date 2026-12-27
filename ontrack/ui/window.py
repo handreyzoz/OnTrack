@@ -16,6 +16,8 @@ from ..devices.iflag import IFlagDevice
 from ..devices.openffboard import BaseDevice
 from ..devices.rim import RimDevice
 from ..devices.usb import UsbWatcher
+from ..game_profiles import GameProfiles
+from ..games.watcher import GameWatcher
 from ..profiles import ProfileStore
 from ..rotation import Rotation
 from ..shortcuts import Shortcuts
@@ -23,6 +25,7 @@ from ..updater import Release, Updater
 from . import brand, icons, theme
 from .base_view import PROFILES, BaseActions, BaseView
 from .gamepad_view import GamepadView
+from .games_page import GamesPage
 from .home import DeviceButton, HomePage
 from .iflag_view import IFlagView
 from .overlay import Overlay
@@ -30,7 +33,7 @@ from .pages import scroll
 from .rim_view import RimView
 from .widgets import Toast, label, section
 
-HOME = "inicio"          # as outras telas têm o nome do equipamento (Known.key)
+HOME, GAMES = "inicio", "jogos"      # as outras telas têm o nome do equipamento (Known.key)
 
 
 def data_dir() -> str:
@@ -56,6 +59,9 @@ class MainWindow(QMainWindow):
         self.rotation = Rotation(self.board, self.shortcuts, self.prefs, self)
         self.overlay = Overlay()
         self.rotation.notice.connect(self.overlay.show_notice)
+        self.games = GameWatcher(self)
+        self.game_profiles = GameProfiles(self.games, self.store, self.board, self.rim, self)
+        self.game_profiles.notice.connect(self.overlay.show_notice)
         self._updating = False
         self._waiting_save = False
         self._progress: QProgressDialog | None = None
@@ -83,11 +89,15 @@ class MainWindow(QMainWindow):
 
         self.home = HomePage(self.devices)
         self.home.opened.connect(self._show)
-        self._home_scroll = scroll(self.home)
-        self.screens.addWidget(self._home_scroll)
+        self.games_page = GamesPage(self.game_profiles)
+        self._pages = {HOME: (self.home, scroll(self.home)), GAMES: (self.games_page, scroll(self.games_page))}
+        for _, area in self._pages.values():
+            self.screens.addWidget(area)
         self.base_view = BaseView(self.base, self.rim, self.store, self.shortcuts, self.rotation, self.overlay, self.prefs)
         self.base_view.disconnect_clicked.connect(self._disconnect)
         self.base_view.profile_applied.connect(self._on_profile_applied)
+        self.game_profiles.applied.connect(self._on_game_profile)
+        self.games_page.links_changed.connect(self.base_view.profiles.rebuild)
         self.rim_view = RimView(self.rim, self.prefs)
         self.iflag_view = IFlagView(self.iflag, self.prefs)
         self.views = {self.base.known.key: self.base_view, self.rim.known.key: self.rim_view, self.iflag.known.key: self.iflag_view,
@@ -114,6 +124,7 @@ class MainWindow(QMainWindow):
         self.usb.changed.connect(self._on_usb)
         self.usb.refresh()
         self.base.start()
+        self.games.start()
         if demo:
             QTimer.singleShot(0, self.base.start_demo)
 
@@ -136,13 +147,14 @@ class MainWindow(QMainWindow):
 
         self.nav = QButtonGroup(self)
         self.nav_buttons: dict[str, QPushButton] = {}
-        home = QPushButton("   Início")
-        home.setObjectName("nav")
-        home.setCheckable(True)
-        home.setCursor(Qt.CursorShape.PointingHandCursor)
-        home.setIcon(icons.icon("home", theme.MUTED, 18, active=theme.ACCENT_HI))
-        home.setIconSize(QSize(18, 18))
-        self._add_nav(lay, HOME, home)
+        for key, text, icon in ((HOME, "Início", "home"), (GAMES, "Jogos", "flag")):
+            button = QPushButton(f"   {text}")
+            button.setObjectName("nav")
+            button.setCheckable(True)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setIcon(icons.icon(icon, theme.MUTED, 18, active=theme.ACCENT_HI))
+            button.setIconSize(QSize(18, 18))
+            self._add_nav(lay, key, button)
         lay.addSpacing(10)
         line = QFrame()
         line.setObjectName("line")
@@ -205,12 +217,13 @@ class MainWindow(QMainWindow):
     def _show(self, key: str):
         self.screen = key
         self.nav_buttons[key].setChecked(True)
-        self.screens.setCurrentWidget(self._home_scroll if key == HOME else self.views[key])
+        self.screens.setCurrentWidget(self._pages[key][1] if key in self._pages else self.views[key])
         self._refresh_titles()
 
     def _refresh_titles(self):
-        if self.screen == HOME:
-            title, sub = self.home.title, self.home.subtitle
+        if self.screen in self._pages:
+            page = self._pages[self.screen][0]
+            title, sub = page.title, page.subtitle
         else:
             view = self.views[self.screen]
             title, sub = view.device.known.name, view.subtitle
@@ -260,6 +273,11 @@ class MainWindow(QMainWindow):
             self.toast.show_message(f"Perfil \"{name}\" aplicado. Grave na placa para manter ao desligar.")
         elif name and self.rim.state == CONNECTED:       # o aro grava sozinho
             self.toast.show_message(f"Perfil \"{name}\" aplicado no aro.")
+
+    def _on_game_profile(self, name: str):
+        self.base_view.profiles.rebuild()
+        self.actions_bar.set_profile(name)
+        self.toast.show_message(f"Perfil \"{name}\" aplicado para o {self.games.game.name}.")
 
     # ---------- ajustes não gravados ----------
 
@@ -418,6 +436,7 @@ class MainWindow(QMainWindow):
             return
         self.prefs.setValue("geometry", self.saveGeometry())
         self.shortcuts.close()
+        self.games.close()
         self.board.disconnect()
         self.overlay.close()
         for d in (*self.own, *self.gamepads):

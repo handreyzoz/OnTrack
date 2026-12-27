@@ -6,6 +6,7 @@ import json
 import os
 
 from . import settings
+from .board import CONNECTED, Board
 from .devices import rim
 
 VERSION = 1
@@ -55,6 +56,7 @@ class ProfileStore:
         self.path = path
         self.profiles: list[Profile] = []
         self.active: str | None = None
+        self.games: dict[str, str] = {}          # Game.key: nome do perfil que entra quando o jogo abre
         self.load()
 
     def load(self):
@@ -65,12 +67,14 @@ class ProfileStore:
             return
         self.profiles = [Profile.from_json(p) for p in data.get("profiles", []) if isinstance(p, dict)]
         self.active = data.get("active")
+        games = data.get("games")
+        self.games = {k: v for k, v in games.items() if self.get(v)} if isinstance(games, dict) else {}
 
     def save(self):
         os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"version": VERSION, "active": self.active,
+            json.dump({"version": VERSION, "active": self.active, "games": self.games,
                        "profiles": [p.to_json() for p in self.profiles]}, f, ensure_ascii=False, indent=2)
         os.replace(tmp, self.path)
 
@@ -99,6 +103,21 @@ class ProfileStore:
         self.save()
         return p
 
+    def capture(self, name: str, board: Board, rim_device: rim.RimDevice) -> Profile:
+        """Guarda no perfil os ajustes de agora. Equipamento desligado não tem nenhum."""
+        return self.put(name, board.values if board.state == CONNECTED else {},
+                        rim_device.profile_values() if rim_device.state == CONNECTED else {})
+
+    def for_game(self, key: str) -> Profile | None:
+        return self.get(self.games.get(key, ""))
+
+    def set_game(self, key: str, name: str | None):
+        """O perfil que entra quando o jogo abre. None: nenhum."""
+        self.games.pop(key, None)
+        if name:
+            self.games[key] = name
+        self.save()
+
     def rename(self, old: str, new: str) -> bool:
         p = self.get(old)
         if not p or (new != old and self.get(new)):
@@ -106,6 +125,7 @@ class ProfileStore:
         p.name = new
         if self.active == old:
             self.active = new
+        self.games = {k: new if v == old else v for k, v in self.games.items()}
         self.save()
         return True
 
@@ -113,6 +133,7 @@ class ProfileStore:
         self.profiles = [p for p in self.profiles if p.name != name]
         if self.active == name:
             self.active = None
+        self.games = {k: v for k, v in self.games.items() if v != name}
         self.save()
 
     def set_active(self, name: str | None):

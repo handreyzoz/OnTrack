@@ -287,8 +287,9 @@ class Board(QObject):
             self.send(p.cls, p.cmd, value, p.instance)
             self._write(protocol.build(p.cls, p.cmd, p.instance, GET))  # confirma o valor aceito
 
-    def apply(self, values: dict[str, int]):
-        """Aplica um perfil inteiro, na ordem certa."""
+    def apply(self, values: dict[str, int], unsaved: bool = True):
+        """Aplica um perfil inteiro, na ordem certa. `unsaved` falso: não pede para gravar na placa, porque o
+        perfil entra de novo sozinho."""
         # O que um slider ainda esperava para enviar dá lugar ao perfil. Se ele continuar
         # sendo arrastado depois disso, o novo valor dele vale, como qualquer outra mudança.
         self._throttle_timer.stop()
@@ -302,7 +303,7 @@ class Board(QObject):
                 self._note_rotation(p.key, int(values[p.key]))
                 self.send(p.cls, p.cmd, int(values[p.key]), p.instance)
         self._changes += 1
-        self._set_dirty(True)
+        self._set_dirty(self.dirty or unsaved)
         self.refresh()
 
     # A placa só troca a rotação quando o volante está dentro da nova, para não bater no batente. Até lá

@@ -11,9 +11,10 @@ from .. import settings
 from ..board import CONNECTED, Board
 from ..devices import rim as rim_params
 from ..devices.rim import RimDevice
+from ..games import GAMES
 from ..profiles import Profile, ProfileStore
 from . import icons, theme
-from .widgets import (LiveChart, SettingCard, StatTile, TorqueBar, WheelGauge, card, label, section)
+from .widgets import (FlowLayout, LiveChart, SettingCard, StatTile, TorqueBar, WheelGauge, card, label, section)
 
 
 def scroll(content: QWidget) -> QScrollArea:
@@ -208,7 +209,7 @@ class ProfileCard(QFrame):
     delete = Signal(str)
     export = Signal(str)
 
-    def __init__(self, profile: Profile, active: bool):
+    def __init__(self, profile: Profile, active: bool, games: list[str]):
         super().__init__()
         name, values, rim = profile.name, profile.values, profile.rim
         self.setObjectName("card")
@@ -239,17 +240,16 @@ class ProfileCard(QFrame):
         lay.addLayout(top)
 
         for texts in (
+                [f"Entra no {game}" for game in games],
                 [f"{short} {p.text(values[p.key], {})}" for p, short in (
                     (settings.POWER, "Força"), (settings.DEGREES, "Rotação"),
                     (settings.FXRATIO, "Efeitos"), (settings.AXISDAMPER, "Amortecimento")) if p.key in values],
                 [f"{short} {p.text(rim[p.cmd], {}).lower()}" for p, short in (
                     (rim_params.BRIGHT, "Aro: brilho"), (rim_params.IDLE, "Aro: espera")) if p.cmd in rim]):
             if texts:
-                chips = QHBoxLayout()
-                chips.setSpacing(6)
+                chips = FlowLayout(6)
                 for text in texts:
                     chips.addWidget(label(text, "chip"))
-                chips.addStretch()
                 lay.addLayout(chips)
         lay.addStretch()
 
@@ -335,7 +335,7 @@ class ProfilesPage(Page):
         self.new_btn.setEnabled(base or rim)
         self.empty.setVisible(not self.store.profiles)
         for i, p in enumerate(self.store.profiles):
-            c = ProfileCard(p, p.name == self.store.active)
+            c = ProfileCard(p, p.name == self.store.active, [g.name for g in GAMES if self.store.games.get(g.key) == p.name])
             c.apply_btn.setEnabled(bool(base and p.values or rim and p.rim))
             c.apply.connect(self._apply)
             c.overwrite.connect(self._overwrite)
@@ -358,11 +358,6 @@ class ProfilesPage(Page):
             self._columns = columns
             self._place()
 
-    def _save(self, name: str):
-        """Guarda no perfil os ajustes de agora. Equipamento desligado não tem nenhum."""
-        base = {k: v for k, v in self.board.values.items() if k in settings.BY_KEY} if self.board.state == CONNECTED else {}
-        self.store.put(name, base, self.rim.profile_values() if self.rim.state == CONNECTED else {})
-
     def _ask_name(self, title: str, default: str = "") -> str | None:
         name, ok = QInputDialog.getText(self, title, "Nome do perfil (ex.: o jogo):", text=default)
         name = name.strip()
@@ -375,7 +370,7 @@ class ProfilesPage(Page):
         if self.store.get(name) and QMessageBox.question(
                 self, "Perfil já existe", f"Já existe um perfil \"{name}\". Substituir?") != QMessageBox.StandardButton.Yes:
             return
-        self._save(name)
+        self.store.capture(name, self.board, self.rim)
         self.store.set_active(name)
         self.rebuild()
         self.profile_applied.emit(name)
@@ -394,7 +389,7 @@ class ProfilesPage(Page):
     def _overwrite(self, name: str):
         if CONNECTED not in (self.board.state, self.rim.state):
             return
-        self._save(name)
+        self.store.capture(name, self.board, self.rim)
         self.rebuild()
 
     def _rename(self, name: str):
