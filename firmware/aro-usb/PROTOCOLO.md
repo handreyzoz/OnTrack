@@ -74,7 +74,7 @@ mensagem, ou com `[]`, o jogo volta a ver tudo. Enquanto vale:
 
 ### `info`
 ```json
-{"info":{"fw":"2.7.0","model":"formula","name":"OnTrack Aro","buttons":12,"encoders":2,"leds":10,"boot":1}}
+{"info":{"fw":"2.8.0","model":"formula","name":"OnTrack Aro","buttons":12,"encoders":2,"leds":10,"boot":1}}
 ```
 `model` diz qual foto e quais posições de botão usar.
 
@@ -89,11 +89,14 @@ mensagem, ou com `[]`, o jogo volta a ver tudo. Enquanto vale:
 | `debounce` | 1 a 30 | 5 | ms de filtro contra trepidação dos botões |
 | `bright` | 0 a 100 | 30 | brilho máximo dos LEDs, em %. O brilho do SimHub vale em cima deste, e só para as cores que ele manda |
 | `ledrev` | 0 ou 1 | 0 | 1 inverte a ordem dos LEDs |
-| `idle` | 0 a 3 | 1 | animação de espera: 0 apagado, 1 arco-íris, 2 cometa, 3 cor fixa |
-| `idler`, `idleg`, `idleb` | 0 a 255 | 0, 80, 255 | vermelho, verde e azul da cor do cometa e da cor fixa |
+| `idle` | 0 a 13 | 1 | animação de espera, da lista abaixo |
+| `idler`, `idleg`, `idleb` | 0 a 255 | 0, 80, 255 | vermelho, verde e azul da cor das animações 2 a 7 |
 | `idlebr` | 0 a 100 | 50 | brilho da espera, em % de `bright` |
 
 A espera aparece enquanto o SimHub não está mandando cores. Com ele aberto, veja `game` abaixo.
+
+Animações: 0 apagado, 1 arco-íris, 2 cometa, 3 cor fixa, 4 respirar, 5 do centro, 6 onda, 7 estrelas, 8 fogo, 9 aurora, 10 largada,
+11 conta-giros, 12 safety car, 13 Brasil. Da 4 em diante, só com o firmware 2.8.0 ou mais novo: um mais antigo usa a 3 no lugar.
 
 ### `state`
 ```json

@@ -3,6 +3,8 @@
 #include <Arduino.h>
 #include <utility/stm32_eeprom.h>  // da biblioteca EEPROM do núcleo STM32
 
+#include "idle.h"
+
 int32_t sEncMs, sDebounceMs, sBright, sLedRev, sIdle, sIdleRgb[3], sIdleBright;
 
 // Ajuste novo entra no fim da lista: a posição é o lugar dele na flash
@@ -11,7 +13,7 @@ const Setting SETTINGS[] = {
     {"debounce", &sDebounceMs, 1, 30, 5},
     {"bright", &sBright, 0, 100, 30},
     {"ledrev", &sLedRev, 0, 1, 0},
-    {"idle", &sIdle, 0, 3, 1},
+    {"idle", &sIdle, 0, IDLE_COUNT - 1, 1},
     {"idler", &sIdleRgb[0], 0, 255, 0},
     {"idleg", &sIdleRgb[1], 0, 255, 80},
     {"idleb", &sIdleRgb[2], 0, 255, 255},

@@ -10,15 +10,17 @@ from PySide6.QtCore import QObject
 from ..settings import CHOICE, TOGGLE
 from . import IFLAG
 from .demo_link import DemoLink
-from .ontrack_device import OnTrackDevice, param
+from .ontrack_device import OnTrackDevice, param, since
 
 _param = partial(param, IFLAG)
 
 # Faixas e padrões do PROTOCOLO.md
 BRIGHT = _param("bright", "Brilho máximo", "Vale para tudo, e o brilho do SimHub vale em cima deste. Uma bandeira que enche o "
                 "painel fica mais fraca, para caber na energia do USB.", 0, 100, 30, "%")
-IDLE = _param("idle", "Animação", "O que o painel mostra enquanto o SimHub não manda imagens.", 0, 2, 1, kind=CHOICE,
-              choices=[("Apagado", 0), ("Arco-íris", 1), ("Cor fixa", 2)])
+IDLE = _param("idle", "Animação", "O que o painel mostra enquanto o SimHub não manda imagens.", 0, 12, 1, kind=CHOICE,
+              choices=[("Apagado", 0), ("Arco-íris", 1), ("Cor fixa", 2), ("Pista", 3), ("Chuva", 4), ("Ondas", 5),
+                       ("Cobrinha", 6), ("Quadriculada", 7), ("Brasil", 8), ("Contagem", 9), ("Fogo", 10), ("Plasma", 11),
+                       ("Coração", 12)], choice_if=since("1.1.0", 3))
 IDLEBR = _param("idlebr", "Brilho da espera", "Em % do brilho máximo.", 0, 100, 50, "%",
                 enabled_if=lambda v: v.get(IDLE.key) != 0)
 COLOR = tuple(_param(c, "Cor da espera", "", 0, 255, d) for c, d in (("idler", 0), ("idleg", 80), ("idleb", 255)))
@@ -28,11 +30,12 @@ FLIP = _param("flip", "Espelhar", "Se o F aparece ao contrário, como num espelh
 ZIGZAG = _param("zigzag", "Linhas em zigue-zague", "Se o F aparece embaralhado: em alguns painéis, uma linha de LEDs vai e a "
                 "seguinte volta.", 0, 1, 0, kind=TOGGLE)
 
-DEMO_INFO = {"fw": "1.0.0", "model": "iflag", "name": "OnTrack iFlag", "leds": 64, "boot": 1}
+DEMO_INFO = {"fw": "1.1.0", "model": "iflag", "name": "OnTrack iFlag", "leds": 64, "boot": 1}
 
 
 class IFlagDevice(OnTrackDevice):
     PARAMS = {p.cmd: p for p in (BRIGHT, IDLE, IDLEBR, *COLOR, ROT, FLIP, ZIGZAG)}
+    COLORED = range(2, 7)
     TEST_MS = 12500
 
     def __init__(self, parent: QObject | None = None, link=None, update_link=None):

@@ -15,9 +15,9 @@ SWATCHES = ("#FF0000", "#FF5000", "#FFB400", "#00FF00", "#00C8FF", "#0050FF", "#
 
 
 class ColorCard(QFrame):
-    """A cor das esperas que usam uma: na lista de animações, da segunda em diante."""
+    """A cor das animações de espera que usam uma."""
 
-    def __init__(self, device: OnTrackDevice, help: str):
+    def __init__(self, device: OnTrackDevice):
         super().__init__()
         self.setObjectName("card")
         self.device = device
@@ -32,7 +32,7 @@ class ColorCard(QFrame):
         self.current.setFixedSize(46, 22)
         head.addWidget(self.current)
         lay.addLayout(head)
-        lay.addWidget(label(help, "cardHelp", wrap=True))
+        lay.addWidget(label("Vale para as animações de uma cor só. As outras já têm as suas.", "cardHelp", wrap=True))
         lay.addSpacing(4)
         row = QHBoxLayout()
         row.setSpacing(6)
@@ -77,7 +77,7 @@ class ColorCard(QFrame):
 
     def _refresh(self):
         d = self.device
-        usable = d.state == CONNECTED and self.params[0].key in d.values and d.values.get(d.PARAMS["idle"].key, 0) >= 2
+        usable = d.state == CONNECTED and self.params[0].key in d.values and d.values.get(d.PARAMS["idle"].key) in d.COLORED
         for b in self.buttons:
             b.setEnabled(usable)
         shown = self._color().name() if usable else theme.INPUT
@@ -103,7 +103,7 @@ class TestButton(QPushButton):
 class LedsPage(Page):
     title = "LEDs"
 
-    def __init__(self, device: OnTrackDevice, name: str, test_help: str, idle_name: str, color_help: str,
+    def __init__(self, device: OnTrackDevice, name: str, test_help: str, idle_name: str,
                  extras: tuple[Param, ...] = ()):
         """`name` e `idle_name`: os títulos das duas partes. `extras`: ajustes que só este equipamento tem na primeira."""
         super().__init__()
@@ -132,6 +132,6 @@ class LedsPage(Page):
         self.simhub_lbl = label("O SimHub está mandando as cores agora: a espera aparece quando ele parar.", "muted", wrap=True)
         self.body.addWidget(self.simhub_lbl)
         self.simhub_lbl.hide()
-        self.body.addLayout(grid_of([SettingCard(p["idle"], device), ColorCard(device, color_help), SettingCard(p["idlebr"], device)]))
+        self.body.addLayout(grid_of([SettingCard(p["idle"], device), ColorCard(device), SettingCard(p["idlebr"], device)]))
         self.body.addStretch()
         device.simhub_changed.connect(self.simhub_lbl.setVisible)

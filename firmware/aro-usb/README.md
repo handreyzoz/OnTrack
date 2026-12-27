@@ -147,7 +147,7 @@ Leva alguns segundos. O aro some do PC, a barra fica azul e vai enchendo de verd
 - **Entrou nesse modo sem querer:** sem ninguém gravando, ele volta ao normal em 1 minuto. Tirar e pôr o cabo também resolve.
 
 ## Testar
-Ao ligar, a barra enche de branco, da esquerda para a direita, e passa aos poucos para um arco-íris de espera, até o SimHub assumir
+Ao ligar, a barra enche de branco, da esquerda para a direita, e passa aos poucos para a animação de espera (de fábrica, um arco-íris), até o SimHub assumir
 (o ajuste `idle` troca a animação ou desliga). No Windows, abra o `joy.cpl`: o "OnTrack Aro" aparece com
 os botões.
 

@@ -28,6 +28,8 @@ class Param:
     presets: list[int] = field(default_factory=list)
     # Opção só fica ativa quando isto devolve True (recebe os valores atuais por chave)
     enabled_if: Callable[[dict], bool] | None = None
+    # Escolha que só alguns firmwares têm: recebe o valor dela e os dados do equipamento
+    choice_if: Callable[[int, dict], bool] | None = None
 
     @property
     def key(self) -> str:

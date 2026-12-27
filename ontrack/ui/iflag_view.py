@@ -84,6 +84,6 @@ class PositionPage(Page):
 class IFlagView(OnTrackView):
     def __init__(self, device: IFlagDevice, prefs: QSettings):
         leds = LedsPage(device, "Painel", "Acende ponto por ponto, mostra um F verde e pisca vermelho 1 vez, verde 2 e azul 3.",
-                        "Em espera (sem o SimHub)", "Usada na cor fixa.")
+                        "Em espera (sem o SimHub)")
         super().__init__(device, prefs, "iflag_page", "Ligue o seu iFlag", "Ligue o cabo USB dele. Ele é encontrado sozinho.",
                          [("LEDs", "leds", leds), ("Posição", "panel", PositionPage(device))])

@@ -11,6 +11,7 @@ from PySide6.QtCore import QObject, Signal
 
 from ..board import CONNECTED, CONNECTING, DISCONNECTED
 from ..settings import Param
+from ..updater import parse_version
 from . import OwnKnown, app_link
 from .app_link import AppLink
 from .device import BUSY, OFF, ON, Device
@@ -23,8 +24,14 @@ def param(known: OwnKnown, cmd: str, label: str, help: str, low: int, high: int,
     return Param(known.key, cmd, label, help, low, high, default=default, fmt=(lambda v, _: f"{v}{unit}") if unit else None, **more)
 
 
+def since(version: str, first: int):
+    """Para choice_if: as escolhas de `first` em diante só existem a partir deste firmware."""
+    return lambda value, info: value < first or parse_version(info.get("fw", "")) >= parse_version(version)
+
+
 class OnTrackDevice(Device):
     PARAMS: dict[str, Param] = {}         # ajustes, pelo nome que o firmware usa
+    COLORED = range(0)                    # as animações de espera que usam a cor escolhida
     TEST_MS = 0                           # quanto dura o teste dos LEDs
 
     state_changed = Signal(str)
