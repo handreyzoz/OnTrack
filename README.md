@@ -9,6 +9,7 @@
 O OnTrack é um app para Windows que reúne a base, os aros, o iFlag e a button box do simulador num lugar só.
 Ligue um equipamento no USB e ele aparece sozinho, com foto, estado e telas próprias.
 Abra um jogo e o OnTrack também reconhece: mostra a telemetria ao vivo, acende o aro e o iFlag e aplica o perfil daquele jogo.
+E para quem transmite, ele monta as telas da live no OBS.
 
 ![Início, com a base, os aros, o iFlag e a button box](docs/inicio.png)
 
@@ -112,6 +113,26 @@ O arquivo se chama `gamestate_integration_ontrack.cfg` e usa um recurso da próp
 
 - **A bomba não tem contagem.** Quem usa este recurso relata que o jogo atrasa o aviso em até uns 2 segundos, então um cronômetro ficaria errado.
 - **Depois que você morre**, a vida e a munição se apagam, porque o jogo passa a mandar as de quem você está assistindo. A bomba e o resultado continuam.
+
+## Transmissão no OBS
+As telas da sua live no YouTube, prontas: o OnTrack cria cinco cenas no OBS, com o nome do canal, a câmera, o chat e a corrida de agora.
+
+![As cinco telas: Começando, Na pista, Já volto, Conversa e Encerramento](docs/transmissao-telas.png)
+
+**Uma vez só:**
+1. No OBS, abra **Ferramentas**, **Configurações do servidor WebSocket**, marque **Ativar servidor WebSocket** e confirme.
+2. No OnTrack, abra **Transmissão**, escolha a câmera e o jogo entre as fontes que você já tem no OBS e clique em **Montar no OBS**.
+
+**A cada live:** cole o link dela no OnTrack, e o chat aparece nas telas. Para trocar de tela, troque de cena no OBS.
+
+![Transmissão, com o OBS montado](docs/transmissao.png)
+
+- **As suas cenas ficam como estão.** O OnTrack só mexe nas que têm o nome dele na frente, e **Tirar do OBS** desfaz tudo.
+- **Na pista**, escolha o canto da câmera e do chat, e o que aparece. O OBS acompanha na hora.
+- **A captura automática** pega o jogo em tela cheia ou em janela sem borda. Se ela não pegar o seu, escolha uma captura que você já usa.
+- **Com o OnTrack fechado**, as telas continuam funcionando, com o nome do canal e o chat. Só o jogo, a pista e o carro somem do rodapé.
+- **No Já volto**, o microfone continua ligado: silencie no OBS.
+- **O chat** é a página do próprio YouTube com outro visual, sem precisar de login. Super Chat e novos membros ainda aparecem com o visual do YouTube, e se ele mudar a página, o visual pode precisar de uma atualização do OnTrack.
 
 ## Aro OnTrack
 Aro com USB próprio, feito com uma Blue Pill (STM32): 2 borboletas, 4 botões, 2 encoders e 10 LEDs de RPM.
