@@ -1,0 +1,210 @@
+"""Jogos: a telemetria ao vivo do jogo aberto e o perfil que entra com cada jogo."""
+
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+
+from ..devices.device import BUSY, OFF, ON
+from ..game_profiles import GameProfiles
+from ..games import GAMES, Game, readers
+from ..games.readers import Telemetry
+from . import icons, theme
+from .home import StatusDot
+from .pages import Page, grid_of
+from .theme import qc
+from .widgets import StatTile, label, section
+
+FLAG_COLORS = {readers.GREEN: theme.GREEN, readers.YELLOW: theme.YELLOW, readers.BLUE: theme.CYAN, readers.RED: theme.RED,
+               readers.REPAIR: theme.YELLOW, readers.SLIPPERY: theme.YELLOW}
+NONE, NEW = object(), object()           # as escolhas da lista que não são um perfil
+
+
+def gear_name(gear: int) -> str:
+    return {-1: "R", 0: "N"}.get(gear, str(gear))
+
+
+class RpmBar(QWidget):
+    """O giro do motor em segmentos, com o fim em vermelho."""
+
+    SEGMENTS, RED_FROM = 40, 0.94
+
+    def __init__(self):
+        super().__init__()
+        self.level = 0.0
+        self.setFixedHeight(20)
+
+    def set_level(self, level: float):
+        level = max(0.0, min(1.0, level))
+        if level != self.level:
+            self.level = level
+            self.update()
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        step = (self.width() + 3) / self.SEGMENTS
+        lit = round(self.level * self.SEGMENTS)
+        for i in range(self.SEGMENTS):
+            hot = (i + 1) / self.SEGMENTS > self.RED_FROM
+            p.setBrush(qc((theme.RED if hot else theme.GREEN) if i < lit else theme.INPUT))
+            p.drawRoundedRect(QRectF(i * step, 0, step - 3, self.height()), 2, 2)
+
+
+class LiveCard(QFrame):
+    """O jogo aberto agora."""
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("card")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(20, 18, 20, 18)
+        lay.setSpacing(12)
+        top = QHBoxLayout()
+        top.setSpacing(10)
+        self.dot = StatusDot()
+        top.addWidget(self.dot)
+        self.name_lbl = label("", "deviceTitle")
+        top.addWidget(self.name_lbl)
+        top.addStretch()
+        self.state_lbl = label("", "chip")
+        top.addWidget(self.state_lbl)
+        lay.addLayout(top)
+        self.text_lbl = label("", "muted", wrap=True)
+        lay.addWidget(self.text_lbl)
+
+        self.live = QWidget()
+        col = QVBoxLayout(self.live)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(12)
+        self.bar = RpmBar()
+        col.addWidget(self.bar)
+        tiles = QHBoxLayout()
+        tiles.setSpacing(10)
+        self.rpm, self.gear = StatTile("Giro", "rpm"), StatTile("Marcha")
+        self.speed, self.flag = StatTile("Velocidade", "km/h"), StatTile("Bandeira")
+        for tile in (self.rpm, self.gear, self.speed, self.flag):
+            tiles.addWidget(tile, 1)
+        col.addLayout(tiles)
+        lay.addWidget(self.live)
+
+    def show_game(self, game: Game | None, t: Telemetry | None):
+        self.dot.set(OFF if not game else ON if t else BUSY)
+        self.name_lbl.setText(game.name if game else "Nenhum jogo aberto")
+        self.state_lbl.setVisible(bool(game))
+        self.state_lbl.setText("Esperando a telemetria" if not t else "Na pista" if t.driving else "No menu ou em pausa")
+        self.text_lbl.setText("Abra um dos jogos abaixo: o OnTrack reconhece sozinho." if not game else game.hint if not t else
+                              "  ·  ".join(filter(None, (t.car, t.track))))
+        self.text_lbl.setVisible(bool(self.text_lbl.text()))
+        self.live.setVisible(bool(t))
+        if t:
+            self.bar.set_level(t.rpm / t.max_rpm if t.max_rpm > 0 else 0)
+            self.rpm.set(str(t.rpm))
+            self.rpm.unit.setText(f"de {t.max_rpm} rpm" if t.max_rpm > 0 else "rpm")
+            self.gear.set(gear_name(t.gear))
+            self.speed.set(str(round(t.speed)))
+            self.flag.set(t.flag or "Nenhuma", FLAG_COLORS.get(t.flag) if t.flag else theme.FAINT)
+
+
+class ProfileCombo(QComboBox):
+    def __init__(self):
+        super().__init__()
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)      # encolhe na janela pequena
+        self.setMinimumWidth(110)
+        self.setMaximumWidth(190)
+        self.view().setMinimumWidth(240)
+        self.arrow = icons.pixmap("down", theme.MUTED, 16)
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        QPainter(self).drawPixmap(self.width() - 24, (self.height() - 16) // 2, self.arrow)
+
+    def wheelEvent(self, e):             # rolar a página não troca o perfil
+        e.ignore()
+
+
+class GameCard(QFrame):
+    chosen = Signal(object, object)      # Game, e o nome do perfil, NONE ou NEW
+
+    def __init__(self, game: Game):
+        super().__init__()
+        self.game = game
+        self.setObjectName("card")
+        row = QHBoxLayout(self)
+        row.setContentsMargins(18, 14, 14, 14)
+        row.setSpacing(12)
+        self.dot = StatusDot()
+        row.addWidget(self.dot)
+        row.addWidget(label(game.name, "cardTitle"))
+        row.addStretch()
+        self.combo = ProfileCombo()
+        self.combo.setAccessibleName(f"Perfil do {game.name}")
+        self.combo.activated.connect(lambda i: self.chosen.emit(game, self.combo.itemData(i)))
+        row.addWidget(self.combo, 1)
+
+    def fill(self, names: list[str], current: str | None, can_create: bool):
+        self.combo.clear()
+        self.combo.addItem("Não trocar", NONE)
+        for name in names:
+            self.combo.addItem(name, name)
+        if can_create:
+            self.combo.insertSeparator(self.combo.count())
+            self.combo.addItem("Criar com os ajustes de agora", NEW)
+        self.combo.setCurrentIndex(1 + names.index(current) if current in names else 0)
+        self.combo.setToolTip(current or "")
+
+
+class GamesPage(Page):
+    title = "Jogos"
+    subtitle = "O OnTrack reconhece o jogo, lê a telemetria e troca o perfil."
+
+    links_changed = Signal()
+
+    def __init__(self, profiles: GameProfiles):
+        super().__init__()
+        self.profiles, self.watcher, self.store = profiles, profiles.watcher, profiles.store
+        self.body.addWidget(section("Agora"))
+        self.live = LiveCard()
+        self.body.addWidget(self.live)
+        self.body.addSpacing(6)
+        self.body.addWidget(section("Perfil de cada jogo"))
+        self.body.addWidget(label("O perfil escolhido entra sozinho quando o jogo abre, com a força, a rotação e os ajustes do aro.",
+                                  "muted", wrap=True))
+        self.cards = [GameCard(g) for g in GAMES]
+        for c in self.cards:
+            c.chosen.connect(self._choose)
+        self.body.addLayout(grid_of(self.cards))
+        self.body.addStretch()
+
+        self.watcher.game_changed.connect(lambda _: self._refresh_game())
+        self.watcher.telemetry_changed.connect(lambda _: self.isVisible() and self._refresh_live())
+        for device in (profiles.board, profiles.rim):
+            device.state_changed.connect(lambda _: self.refresh())
+        self.refresh()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.refresh()                   # os perfis mudam na outra tela
+
+    def refresh(self):
+        names = [p.name for p in self.store.profiles]
+        for c in self.cards:
+            c.fill(names, self.store.games.get(c.game.key), self.profiles.can_capture)
+        self._refresh_game()
+
+    def _refresh_game(self):
+        for c in self.cards:
+            c.dot.set(ON if c.game is self.watcher.game else OFF)
+        self._refresh_live()
+
+    def _refresh_live(self):
+        self.live.show_game(self.watcher.game, self.watcher.telemetry)
+
+    def _choose(self, game: Game, choice):
+        if choice is NEW:
+            self.profiles.create(game)
+        else:
+            self.profiles.choose(game, None if choice is NONE else choice)
+        self.refresh()
+        self.links_changed.emit()

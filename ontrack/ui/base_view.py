@@ -29,7 +29,7 @@ class BaseView(DeviceView):
         board = device.board
         self.connect_page = ConnectPage()
         self.dashboard = DashboardPage(board)
-        profiles = ProfilesPage(board, rim, store)
+        self.profiles = profiles = ProfilesPage(board, rim, store)
         super().__init__(prefs, "page", self.connect_page, [
             ("Painel", "dashboard", self.dashboard),
             ("Força e rotação", "wheel", SettingsPage(

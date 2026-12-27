@@ -8,6 +8,7 @@
 
 O OnTrack é um app para Windows que reúne a base, os aros e o iFlag do simulador num lugar só.
 Ligue um equipamento no USB e ele aparece sozinho, com foto, estado e telas próprias.
+Abra um jogo e o OnTrack também reconhece: mostra a telemetria ao vivo e aplica o perfil daquele jogo.
 
 ![Início, com a base, os aros e o iFlag](docs/inicio.png)
 
@@ -29,7 +30,7 @@ mas mostra só o que importa no dia a dia.
 - **Efeitos**: mola sem jogo, amortecimento, atrito e inércia do volante, e o ganho de cada efeito do jogo.
 - **Filtros**: filtro da força constante, filtros dos efeitos condicionais (padrão ou personalizado) e filtro de torque do TMC4671.
 - **Atalhos**: troque a rotação sem sair do jogo, com um aviso por cima dele (veja abaixo).
-- **Perfis**: um por jogo, com os ajustes da base e do aro OnTrack, aplicados com um clique. Importa o `profiles.json` do configurador oficial.
+- **Perfis**: um por jogo, com os ajustes da base e do aro OnTrack, aplicados com um clique ou sozinhos quando o jogo abre. Importa o `profiles.json` do configurador oficial.
 - **Gravar na placa** (Ctrl+S) e **Parar motor** sempre à mão no topo.
 
 Clique no valor de qualquer ajuste para digitar um número exato. O ícone ↺ volta ao padrão do firmware.
@@ -50,6 +51,22 @@ Um atalho anda por uma lista de rotações que você escolhe (360°, 540°, 900�
 - **O jogo não fica sabendo da troca.** Para o volante da tela continuar igual ao seu, mude a rotação nele também. E troque na reta: com o volante virado, a direção do carro dá um salto.
 
 ![Atalhos](docs/atalhos.png)
+
+## Jogos
+O app reconhece o jogo aberto e lê a telemetria direto dele, sem precisar do SimHub: giro, marcha, velocidade, bandeira, carro e pista.
+
+![Jogos, com a telemetria ao vivo e o perfil de cada jogo](docs/jogos.png)
+
+**Um perfil para cada jogo.** Escolha um perfil salvo, ou crie um com os ajustes de agora, e ele entra sozinho quando o jogo abre, na base e no aro OnTrack.
+Depois disso, o que você mudar durante o jogo fica como você deixou. Os ajustes do perfil não são gravados na placa.
+
+| Jogo | O que precisa |
+|---|---|
+| Assetto Corsa EVO, Assetto Corsa, Le Mans Ultimate e iRacing | nada, é só abrir |
+| Automobilista 2 | nas opções do jogo, **Shared Memory** em **Project CARS 2** |
+| Euro Truck Simulator 2 | o plugin [scs-sdk-plugin](https://github.com/RenCloud/scs-sdk-plugin/releases): copie o `scs-telemetry.dll` (Win64) para a pasta `bin\win_x64\plugins` do jogo |
+
+O OnTrack só lê: não muda nada no jogo. As luzes do aro e as bandeiras do iFlag continuam vindo do SimHub, que pode ficar aberto junto.
 
 ## Aro OnTrack
 Aro com USB próprio, feito com uma Blue Pill (STM32): 2 borboletas, 4 botões, 2 encoders e 10 LEDs de RPM.
