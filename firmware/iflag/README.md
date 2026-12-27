@@ -61,7 +61,7 @@ Ele grava o **programa de atualização** (`boot/`, os primeiros 10 KB) e o **fi
 placa e solte quando aparecer a tentativa de conexão.
 
 ## Testar
-Ao ligar, o painel enche de branco de baixo para cima e passa para a animação de espera (de fábrica, um arco-íris), até o SimHub assumir. No OnTrack, a aba **Posição**
+Ao ligar, o painel enche de branco de baixo para cima e passa para a animação de espera (de fábrica, a logo da OnTrack), até o SimHub assumir. No OnTrack, a aba **Posição**
 mostra como a imagem tem que ficar e tem o botão de teste. Sem o app, use o `tools/testar_iflag.py`, que também mede o USB (instale
 antes com `pip install hidapi`):
 ```

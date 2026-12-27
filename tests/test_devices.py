@@ -350,15 +350,14 @@ class RimDeviceTest(unittest.TestCase):
                     kinds = re.findall(r"IDLE_\w+", re.search(r"enum IdleKind[^{]*{(.*?)}", f.read(), re.S)[1])
                 idle = device.PARAMS["idle"]
                 self.assertEqual(kinds[-1], "IDLE_COUNT")
-                self.assertEqual([v for _, v in idle.choices], list(range(len(kinds) - 1)))
+                self.assertEqual(sorted(v for _, v in idle.choices), list(range(len(kinds) - 1)))
                 self.assertEqual((idle.min, idle.max), (0, len(kinds) - 2))
 
     def test_new_animations_need_the_new_firmware(self):
-        for idle, old, new, first in ((rim.IDLE, "2.7.0", "2.8.0", 4), (iflag.IDLE, "1.0.0", "1.1.0", 3)):
-            offered = lambda fw: [v for _, v in idle.choices if idle.choice_if(v, {"fw": fw})]
-            self.assertEqual(offered(old), list(range(first)))
-            self.assertEqual(offered(""), list(range(first)))
-            self.assertEqual(offered(new), list(range(first + 10)))
+        for idle, fw, total in ((rim.IDLE, "", 4), (rim.IDLE, "2.7.0", 4), (rim.IDLE, "2.8.0", 14), (iflag.IDLE, "", 3),
+                                (iflag.IDLE, "1.0.0", 3), (iflag.IDLE, "1.1.0", 13), (iflag.IDLE, "1.2.0", 14)):
+            with self.subTest(idle.key, fw=fw):
+                self.assertEqual(sorted(v for _, v in idle.choices if idle.choice_if(v, {"fw": fw})), list(range(total)))
 
     def test_demo_gives_way_to_the_real_rim(self):
         self.device.set_demo(True)

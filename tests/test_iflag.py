@@ -55,7 +55,7 @@ class SourceTest(unittest.TestCase):
     """O app e o firmware/iflag têm que dizer a mesma coisa."""
 
     def test_settings_are_the_ones_in_the_firmware(self):
-        code = source("settings.cpp").replace("IDLE_COUNT - 1", str(len(iflag.IDLE.choices) - 1))   # a lista é conferida em test_devices
+        code = source("settings.cpp").replace("IDLE_COUNT - 1, IDLE_LOGO", "%d, 13" % (len(iflag.IDLE.choices) - 1))   # a lista é conferida em test_devices
         rows = re.findall(r'\{"(\w+)", &\w+(?:\[\d\])?, (\d+), (\d+), (\d+)\}', code)
         self.assertEqual({cmd: (int(low), int(high), int(default)) for cmd, low, high, default in rows},
                          {cmd: (p.min, p.max, p.default) for cmd, p in iflag.IFlagDevice.PARAMS.items()})
@@ -144,7 +144,7 @@ WINDOW = textwrap.dedent("""
     win = MainWindow()
     update = win.iflag.update
     update._make_link = lambda firmware, parent: UpdateLink(firmware, parent, fake.open_updater)
-    update.bundled = Firmware(make_image("1.1.0", 8000, devices.IFLAG.magic), "1.1.0")
+    update.bundled = Firmware(make_image("1.2.0", 8000, devices.IFLAG.magic), "1.2.0")
     fake.delay_s = 0.003
     win.show()
 
@@ -166,7 +166,8 @@ WINDOW = textwrap.dedent("""
     colors = leds.findChildren(ColorCard)[0]
     out["leds"] = [leds.isVisible(), leds.simhub_lbl.isVisible(), colors.buttons[1].isEnabled()]
     idle = next(c for c in leds.findChildren(SettingCard) if c.p.cmd == "idle")
-    offered = lambda: [sum(b.isVisible() for b in idle.seg.buttons()), idle.more_lbl.isVisible()]
+    offered = lambda: [sum(b.isVisible() for b in idle.seg.buttons()), idle.more_lbl.isVisible(),
+                       idle.reset_btn.isVisible()]       # o padrão é a logo, que só o firmware novo tem
     out["offered"] = [offered()]
     win.iflag.set_value("iflag.0.idle", 2)               # a cor só vale nas animações de uma cor
     colors.buttons[1].click()                            # #FF5000
@@ -222,15 +223,15 @@ class WindowTest(unittest.TestCase):
             "off": ["iFlag OnTrack", "Ligue o seu iFlag", True],
             "leds": [True, True, False],
             "color": [255, 80, 0],
-            "offered": [[3, True], [13, False]],
+            "offered": [[3, True, False], [14, False, True]],
             "colored": [True, False],
             "chosen": 7,
             "before_test": [True, True],
             "test": [1, False, False],
             "position": [1, 1, 0],
-            "old": ["Há uma versão mais nova", "1.0.0", "Atualizar para a 1.1.0"],
+            "old": ["Há uma versão mais nova", "1.0.0", "Atualizar para a 1.2.0"],
             "still_open": [True, "Espere o iFlag terminar de atualizar."],
-            "done": ["O iFlag está em dia", "Pronto: o iFlag está com o firmware 1.1.0."],
+            "done": ["O iFlag está em dia", "Pronto: o iFlag está com o firmware 1.2.0."],
             "waiting": [2, "O iFlag está esperando um firmware", "Esperando firmware", "Desconectado"],
             "closed": True,
         })

@@ -21,7 +21,7 @@ LEDREV = _param("ledrev", "Inverter a ordem", "Ligue se a barra encher da direit
 IDLE = _param("idle", "Animação", "O que os LEDs mostram enquanto nenhum jogo manda cores.", 0, 13, 1, kind=CHOICE,
               choices=[("Apagado", 0), ("Arco-íris", 1), ("Cometa", 2), ("Cor fixa", 3), ("Respirar", 4), ("Do centro", 5),
                        ("Onda", 6), ("Estrelas", 7), ("Fogo", 8), ("Aurora", 9), ("Largada", 10), ("Conta-giros", 11),
-                       ("Safety car", 12), ("Brasil", 13)], choice_if=since("2.8.0", 4))
+                       ("Safety car", 12), ("Brasil", 13)], choice_if=since(("2.8.0", 4)))
 IDLEBR = _param("idlebr", "Brilho da espera", "Em % do brilho máximo. Mexer no brilho do aro no SimHub muda este "
                 "também.", 0, 100, 50, "%", enabled_if=lambda v: v.get(IDLE.key) != 0)
 ENCMS = _param("encms", "Duração do toque do encoder", "Se o jogo perde cliques do encoder, aumente.", 10, 200, 50, " ms")
