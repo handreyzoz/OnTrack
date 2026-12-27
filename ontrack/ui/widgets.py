@@ -196,7 +196,7 @@ class SettingCard(QFrame):
         self.reset_btn.setIcon(icons.icon("reset", theme.FAINT, 14))
         self.reset_btn.setIconSize(QSize(14, 14))
         self.reset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.reset_btn.setToolTip("Voltar ao padrão do firmware")
+        self.reset_btn.setToolTip("Voltar ao padrão")
         self.reset_btn.clicked.connect(self._reset)
         top.addWidget(self.reset_btn)
         lay.addLayout(top)

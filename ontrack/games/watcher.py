@@ -2,7 +2,7 @@
 
 import struct
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 
 from . import GAMES, Game, programs
 from .memory import Memory
@@ -12,18 +12,22 @@ from .readers import Reader, Telemetry
 class GameWatcher(QObject):
     game_changed = Signal(object)        # Game, ou None quando ele fecha
     telemetry_changed = Signal(object)   # Telemetry, ou None enquanto o jogo não publica nada
+    ticked = Signal()                    # depois de cada leitura, mesmo que nada tenha mudado
+    simhub_changed = Signal(bool)        # o SimHub abriu ou fechou
 
     SCAN_MS = 2000
-    READ_MS = 33
+    READ_MS = 16                         # as luzes de giro precisam acompanhar o motor
+    SIMHUB = "simhubwpf.exe"
 
     def __init__(self, parent: QObject | None = None, running=programs.running, open_memory=Memory):
         super().__init__(parent)
         self.game: Game | None = None
         self.telemetry: Telemetry | None = None
+        self.simhub = False
         self._running, self._open = running, open_memory
         self._reader: Reader | None = None
         self._scan_timer = QTimer(self, interval=self.SCAN_MS, timeout=self.scan)
-        self._read_timer = QTimer(self, interval=self.READ_MS, timeout=self.read)
+        self._read_timer = QTimer(self, interval=self.READ_MS, timerType=Qt.TimerType.PreciseTimer, timeout=self.read)
 
     def start(self):
         self._scan_timer.start()
@@ -35,6 +39,9 @@ class GameWatcher(QObject):
 
     def scan(self):
         names = self._running()
+        if (self.SIMHUB in names) != self.simhub:
+            self.simhub = not self.simhub
+            self.simhub_changed.emit(self.simhub)
         is_open = lambda game: not names.isdisjoint(game.programs)
         if not (self.game and is_open(self.game)):       # com dois abertos, vale o que já estava
             game = next(filter(is_open, GAMES), None)
@@ -57,6 +64,7 @@ class GameWatcher(QObject):
         if now != self.telemetry:
             self.telemetry = now
             self.telemetry_changed.emit(now)
+        self.ticked.emit()
 
     def _leave(self):
         self._read_timer.stop()

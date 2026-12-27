@@ -447,7 +447,7 @@ WINDOW = textwrap.dedent("""
     view.tabs.button(1).click()
     leds = view.page_list[1]
     app.processEvents()
-    out["leds"] = [leds.simhub_lbl.isVisible(), leds.test_btn.isEnabled()]
+    out["leds"] = [leds.busy_lbl.isVisible(), leds.test_btn.isEnabled()]
     leds.findChildren(ColorCard)[0].buttons[1].click()       # #FF5000
     leds.test_btn.click()
     wait(lambda: fake.config["idler"] == 255 and {"test": "leds"} in fake.got)

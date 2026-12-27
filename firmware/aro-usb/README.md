@@ -1,7 +1,7 @@
 # Aro USB (STM32 Blue Pill)
 
-Firmware de um aro com fio: o USB passa pelo engate rápido. Os jogos veem um controle comum, o SimHub acende os
-10 LEDs de RPM e o OnTrack mostra os botões e muda os ajustes. Não precisa de driver nem de porta COM.
+Firmware de um aro com fio: o USB passa pelo engate rápido. Os jogos veem um controle comum, o OnTrack ou o SimHub
+acende os 10 LEDs de RPM, e o OnTrack mostra os botões e muda os ajustes. Não precisa de driver nem de porta COM.
 
 A conversa com o app está em [PROTOCOLO.md](PROTOCOLO.md).
 
@@ -147,7 +147,7 @@ Leva alguns segundos. O aro some do PC, a barra fica azul e vai enchendo de verd
 - **Entrou nesse modo sem querer:** sem ninguém gravando, ele volta ao normal em 1 minuto. Tirar e pôr o cabo também resolve.
 
 ## Testar
-Ao ligar, a barra enche de branco, da esquerda para a direita, e passa aos poucos para a animação de espera (de fábrica, um arco-íris), até o SimHub assumir
+Ao ligar, a barra enche de branco, da esquerda para a direita, e passa aos poucos para a animação de espera (de fábrica, um arco-íris), até um jogo começar
 (o ajuste `idle` troca a animação ou desliga). No Windows, abra o `joy.cpl`: o "OnTrack Aro" aparece com
 os botões.
 
@@ -168,7 +168,7 @@ python tools/testar_aro.py usb
 Tem que dar `PASSOU` nas três, com atraso parecido. Para a prova final, rode 10 minutos: `testar_aro.py usb 600`.
 
 ## SimHub
-O SimHub manda o RPM para os LEDs, e a aba **Aro**, na página do dispositivo, muda os ajustes do aro. O código está em `simhub/`.
+Só é preciso se você quiser os efeitos dele: sem o SimHub, quem mostra o RPM é o OnTrack. O SimHub manda o RPM para os LEDs, e a aba **Aro**, na página do dispositivo, muda os ajustes do aro. O código está em `simhub/`.
 
 ### Instalar
 1. Feche o SimHub, inclusive no ícone perto do relógio.

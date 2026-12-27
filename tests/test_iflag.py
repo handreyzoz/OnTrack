@@ -162,9 +162,9 @@ WINDOW = textwrap.dedent("""
     win._on_usb("iflag", True)
     wait(lambda: win.iflag.state == "connected")
     fake.rim.say({"state": {"simhub": True}})
-    wait(lambda: leds.simhub_lbl.isVisible())
+    wait(lambda: leds.busy_lbl.isVisible())
     colors = leds.findChildren(ColorCard)[0]
-    out["leds"] = [leds.isVisible(), leds.simhub_lbl.isVisible(), colors.buttons[1].isEnabled()]
+    out["leds"] = [leds.isVisible(), leds.busy_lbl.isVisible(), colors.buttons[1].isEnabled()]
     idle = next(c for c in leds.findChildren(SettingCard) if c.p.cmd == "idle")
     offered = lambda: [sum(b.isVisible() for b in idle.seg.buttons()), idle.more_lbl.isVisible(),
                        idle.reset_btn.isVisible()]       # o padrão é a OnTrack, que só o firmware novo tem

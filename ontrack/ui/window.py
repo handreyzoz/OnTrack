@@ -18,6 +18,7 @@ from ..devices.rim import RimDevice
 from ..devices.usb import UsbWatcher
 from ..game_profiles import GameProfiles
 from ..games.watcher import GameWatcher
+from ..lights import Lights
 from ..profiles import ProfileStore
 from ..rotation import Rotation
 from ..shortcuts import Shortcuts
@@ -62,6 +63,7 @@ class MainWindow(QMainWindow):
         self.games = GameWatcher(self)
         self.game_profiles = GameProfiles(self.games, self.store, self.board, self.rim, self)
         self.game_profiles.notice.connect(self.overlay.show_notice)
+        self.lights = Lights(self.games, self.rim, self.iflag, self.prefs, self)
         self._updating = False
         self._waiting_save = False
         self._progress: QProgressDialog | None = None
@@ -89,7 +91,7 @@ class MainWindow(QMainWindow):
 
         self.home = HomePage(self.devices)
         self.home.opened.connect(self._show)
-        self.games_page = GamesPage(self.game_profiles)
+        self.games_page = GamesPage(self.game_profiles, self.lights)
         self._pages = {HOME: (self.home, scroll(self.home)), GAMES: (self.games_page, scroll(self.games_page))}
         for _, area in self._pages.values():
             self.screens.addWidget(area)

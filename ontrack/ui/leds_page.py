@@ -107,7 +107,7 @@ class LedsPage(Page):
                  extras: tuple[Param, ...] = ()):
         """`name` e `idle_name`: os títulos das duas partes. `extras`: ajustes que só este equipamento tem na primeira."""
         super().__init__()
-        self.subtitle = f"Vale na hora e fica gravado no {device.known.noun}. As cores durante o jogo são do SimHub."
+        self.subtitle = f"Vale na hora e fica gravado no {device.known.noun}. Para escolher quem manda nele durante o jogo, abra Jogos."
         self.body.addWidget(section(name))
         test = card()
         tl = QHBoxLayout(test)
@@ -129,9 +129,9 @@ class LedsPage(Page):
 
         self.body.addSpacing(10)
         self.body.addWidget(section(idle_name))
-        self.simhub_lbl = label("O SimHub está mandando as cores agora: a espera aparece quando ele parar.", "muted", wrap=True)
-        self.body.addWidget(self.simhub_lbl)
-        self.simhub_lbl.hide()
+        self.busy_lbl = label("O jogo está usando os LEDs agora: a espera aparece quando ele parar.", "muted", wrap=True)
+        self.body.addWidget(self.busy_lbl)
+        self.busy_lbl.hide()
         self.body.addLayout(grid_of([SettingCard(p["idle"], device), ColorCard(device), SettingCard(p["idlebr"], device)]))
         self.body.addStretch()
-        device.simhub_changed.connect(self.simhub_lbl.setVisible)
+        device.simhub_changed.connect(self.busy_lbl.setVisible)

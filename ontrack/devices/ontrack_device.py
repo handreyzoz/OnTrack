@@ -39,7 +39,7 @@ class OnTrackDevice(Device):
     value_changed = Signal(str, int)      # chave do ajuste, valor
     unsupported = Signal(str)             # ajuste que o firmware não tem
     info_changed = Signal()               # firmware, quantidade de botões...
-    simhub_changed = Signal(bool)         # o SimHub começou ou parou de mandar cores
+    simhub_changed = Signal(bool)         # o SimHub ou o OnTrack (lights.py) começou ou parou de mandar cores
     test_started = Signal()
 
     def __init__(self, known: OwnKnown, demo_link, parent: QObject | None = None, link=None, update_link=None):
