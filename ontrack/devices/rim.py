@@ -8,7 +8,7 @@ from ..board import CONNECTED
 from ..settings import CHOICE, TOGGLE
 from ..updater import parse_version
 from . import RIM
-from .ontrack_device import OnTrackDevice, param
+from .ontrack_device import OnTrackDevice, param, since
 from .rim_demo import DemoRimLink
 
 _param = partial(param, RIM)
@@ -18,8 +18,10 @@ BRIGHT = _param("bright", "Brilho máximo", "Vale para tudo: RPM, espera e teste
                 "vale em cima deste.", 0, 100, 30, "%")
 LEDREV = _param("ledrev", "Inverter a ordem", "Ligue se a barra encher da direita para a esquerda.", 0, 1, 0, kind=TOGGLE,
                 in_profile=False)      # depende de como a barra foi montada
-IDLE = _param("idle", "Animação", "O que os LEDs mostram enquanto nenhum jogo manda cores.", 0, 3, 1, kind=CHOICE,
-              choices=[("Apagado", 0), ("Arco-íris", 1), ("Cometa", 2), ("Cor fixa", 3)])
+IDLE = _param("idle", "Animação", "O que os LEDs mostram enquanto nenhum jogo manda cores.", 0, 13, 1, kind=CHOICE,
+              choices=[("Apagado", 0), ("Arco-íris", 1), ("Cometa", 2), ("Cor fixa", 3), ("Respirar", 4), ("Do centro", 5),
+                       ("Onda", 6), ("Estrelas", 7), ("Fogo", 8), ("Aurora", 9), ("Largada", 10), ("Conta-giros", 11),
+                       ("Safety car", 12), ("Brasil", 13)], choice_if=since("2.8.0", 4))
 IDLEBR = _param("idlebr", "Brilho da espera", "Em % do brilho máximo. Mexer no brilho do aro no SimHub muda este "
                 "também.", 0, 100, 50, "%", enabled_if=lambda v: v.get(IDLE.key) != 0)
 ENCMS = _param("encms", "Duração do toque do encoder", "Se o jogo perde cliques do encoder, aumente.", 10, 200, 50, " ms")
@@ -47,6 +49,7 @@ def button_names(total: int, encoders: int, firmware: str) -> list[str]:
 
 class RimDevice(OnTrackDevice):
     PARAMS = PARAMS
+    COLORED = range(2, 8)
     TEST_MS = 9000
     HIDE_SINCE = "2.7.0"                  # o firmware que sabe esconder combinações do jogo
     HIDE_MS = 5000                        # ele esquece em 12 s: se o OnTrack fechar, o jogo volta a ver tudo

@@ -42,7 +42,7 @@ namespace OnTrackAro
     /// </summary>
     public sealed class RimModel : INotifyPropertyChanged
     {
-        private const string WantedFirmware = "2.4.0"; // a primeira com todos os ajustes daqui
+        private const string WantedFirmware = "2.8.0"; // a primeira com todos os ajustes e animações daqui
         private static readonly TimeSpan EditHold = TimeSpan.FromMilliseconds(600);
 
         private readonly Dispatcher dispatcher;
@@ -76,8 +76,9 @@ namespace OnTrackAro
 
         public bool HasIdle => Ready && values.ContainsKey("idler");
         public bool HasIdleBright => Ready && values.ContainsKey("idlebr");
-        public bool Outdated => Ready && !HasIdleBright;
-        public string OutdatedText => $"Para ter todos os ajustes da espera, grave no aro o firmware {WantedFirmware} ou mais novo.";
+        public bool HasAllIdles => Ready && Version.TryParse(firmware, out var now) && now >= Version.Parse(WantedFirmware);
+        public bool Outdated => Ready && !HasAllIdles;
+        public string OutdatedText => $"Para ter todas as animações e ajustes da espera, grave no aro o firmware {WantedFirmware} ou mais novo.";
 
         public int Bright { get => Get("bright"); set => Set("bright", value); }
         public bool LedRev { get => Get("ledrev") != 0; set => Set("ledrev", value ? 1 : 0); }
@@ -85,7 +86,7 @@ namespace OnTrackAro
         public int Debounce { get => Get("debounce"); set => Set("debounce", value); }
         public int Idle { get => Get("idle"); set => Set("idle", value); }
         public int IdleBright { get => Get("idlebr"); set => Set("idlebr", value); }
-        public bool IdleUsesColor => HasIdle && Idle >= 2;
+        public bool IdleUsesColor => HasIdle && Idle >= 2 && Idle <= 7;
 
         public Color IdleColor
         {

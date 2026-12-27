@@ -3,12 +3,12 @@
 from collections import deque
 import math
 
-from PySide6.QtCore import (QEasingCurve, QPointF, QPropertyAnimation, QRectF, QSize, Qt, QTimer,
+from PySide6.QtCore import (QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSize, Qt, QTimer,
                             QVariantAnimation, Signal)
 from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QFont, QLinearGradient, QPainter,
                            QPainterPath, QPen, QRadialGradient)
 from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout,
-                               QInputDialog, QLabel, QPushButton, QSizePolicy, QSlider, QToolButton,
+                               QInputDialog, QLabel, QLayout, QPushButton, QSizePolicy, QSlider, QToolButton,
                                QVBoxLayout, QWidget)
 
 from .. import settings
@@ -33,6 +33,65 @@ def card(name: str = "card") -> QFrame:
 
 def section(text: str) -> QLabel:
     return label(text.upper(), "section")
+
+
+class FlowLayout(QLayout):
+    """Põe um do lado do outro e passa para a linha de baixo quando a largura acaba."""
+
+    def __init__(self, gap: int):
+        super().__init__()
+        self.setSpacing(gap)
+        self.setContentsMargins(0, 0, 0, 0)
+        self._items = []
+
+    def addItem(self, item):
+        self._items.append(item)
+
+    def count(self) -> int:
+        return len(self._items)
+
+    def itemAt(self, index: int):
+        return self._items[index] if 0 <= index < len(self._items) else None
+
+    def takeAt(self, index: int):
+        return self._items.pop(index) if 0 <= index < len(self._items) else None
+
+    def expandingDirections(self) -> Qt.Orientation:
+        return Qt.Orientation(0)
+
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        return self._place(QRect(0, 0, width, 0), move=False)
+
+    def setGeometry(self, rect: QRect):
+        super().setGeometry(rect)
+        self._place(rect, move=True)
+
+    def sizeHint(self) -> QSize:
+        return self.minimumSize()
+
+    def minimumSize(self) -> QSize:
+        size = QSize()
+        for item in self._items:
+            if not item.isEmpty():
+                size = size.expandedTo(item.minimumSize())
+        return size
+
+    def _place(self, rect: QRect, move: bool) -> int:
+        """Devolve a altura que os itens ocupam nesta largura."""
+        x = y = row = 0
+        for item in self._items:
+            if item.isEmpty():        # escondido
+                continue
+            size = item.sizeHint()
+            if x and x + size.width() > rect.width():
+                x, y, row = 0, y + row + self.spacing(), 0
+            if move:
+                item.setGeometry(QRect(rect.topLeft() + QPoint(x, y), size))
+            x, row = x + size.width() + self.spacing(), max(row, size.height())
+        return y + row
 
 
 class Slider(QSlider):
@@ -166,8 +225,7 @@ class SettingCard(QFrame):
             top.insertWidget(top.count() - 2, self.toggle)
             self.value_btn.hide()
         elif param.kind == settings.CHOICE:
-            row = QHBoxLayout()
-            row.setSpacing(6)
+            row = FlowLayout(6)
             self.seg = QButtonGroup(self)
             self.seg.setExclusive(True)
             for text, v in param.choices:
@@ -177,9 +235,11 @@ class SettingCard(QFrame):
                 b.setCursor(Qt.CursorShape.PointingHandCursor)
                 self.seg.addButton(b, v)
                 row.addWidget(b)
-            row.addStretch()
             self.seg.idClicked.connect(lambda v: self._commit(v, True))
             lay.addLayout(row)
+            self.more_lbl = label("", "muted", wrap=True)
+            self.more_lbl.hide()
+            lay.addWidget(self.more_lbl)
             self.value_btn.hide()
 
         self.presets: list[QPushButton] = []
@@ -246,9 +306,20 @@ class SettingCard(QFrame):
         if self.seg:
             for b in self.seg.buttons():
                 b.setEnabled(self.board.state == CONNECTED and not missing)
+            self._refresh_choices()
         self.missing_lbl.setVisible(missing)
         if self.board.state != CONNECTED:
             self.value_btn.setText("—")
+
+    def _refresh_choices(self):
+        """Esconde as escolhas que o firmware do equipamento ainda não tem."""
+        if not self.p.choice_if or self.board.state != CONNECTED:
+            return
+        new = [b for b in self.seg.buttons() if not self.p.choice_if(self.seg.id(b), self.board.info)]
+        for b in self.seg.buttons():
+            b.setVisible(b not in new)
+        self.more_lbl.setText(f"Atualize o firmware, na aba Firmware, para ter mais {len(new)}.")
+        self.more_lbl.setVisible(bool(new))
 
     # vindo do usuário
     def _slider_moved(self, value: int):

@@ -1,5 +1,6 @@
 #include "leds.h"
 
+#include "idle.h"
 #include "settings.h"
 #include "ws2812.h"
 
@@ -18,11 +19,6 @@ static constexpr uint32_t FILL_RUN_MS = 1900, FILL_MS = FILL_RUN_MS + 600;  // e
 static constexpr uint32_t BLINK_MS = 700, BLINK_ON_MS = 400;    // cada piscada do teste
 static constexpr uint32_t GAP_MS = 500;       // apagado entre uma cor e outra
 static constexpr uint32_t TEST_MS = FILL_MS + GAP_MS + 6 * BLINK_MS + 3 * GAP_MS;
-static constexpr uint32_t RAINBOW_MS = 6000;  // uma volta do arco-íris
-// Cometa: o caminho é a barra indo e voltando, em 1/256 de LED. Anda uns 8 LEDs por segundo, com 4 LEDs de rastro e
-// 1,5 LED acendendo na frente.
-static constexpr uint32_t COMET_PATH = 2 * (LED_COUNT - 1) * 256, COMET_SPEED = 2;
-static constexpr uint32_t COMET_TAIL = 4 * 256, COMET_FRONT = 384;
 static constexpr uint32_t LED_CHANNEL_MA = 20;  // uma cor de um LED no máximo
 static constexpr uint32_t LED_IDLE_MA = 1;      // cada LED apagado
 
@@ -129,39 +125,6 @@ static bool idleWanted(uint32_t now) {
   return true;
 }
 
-// hue: de 0 a 65535, a volta completa
-static void rainbow(uint16_t led[3], uint16_t hue) {
-  const uint8_t from = hue / 21846;  // passa do vermelho para o verde, o azul e de volta
-  const uint32_t mix = hue % 21846 * 3 * 255 >> 8;
-  led[from] = FULL - mix;
-  led[(from + 1) % 3] = mix;
-}
-
-// Luz do LED, de 0 a 65536, com a cabeça do cometa em head. Cada LED fica em dois pontos do caminho: ida e volta.
-static uint32_t cometGlow(uint32_t i, uint32_t head) {
-  uint32_t glow = 0;
-  for (const uint32_t at : {i * 256, COMET_PATH - i * 256}) {
-    const uint32_t behind = (head + COMET_PATH - at) % COMET_PATH;
-    const uint32_t ahead = COMET_PATH - behind;
-    uint32_t g = 0;
-    if (behind < COMET_TAIL) g = (COMET_TAIL - behind) * 65536 / COMET_TAIL;
-    else if (ahead < COMET_FRONT) g = (COMET_FRONT - ahead) * 65536 / COMET_FRONT;  // vai acendendo quando a cabeça chega perto
-    glow = max(glow, square(g));
-  }
-  return glow;
-}
-
-static void drawIdle(uint32_t now, uint16_t frame[LED_COUNT][3]) {
-  for (uint32_t i = 0; i < LED_COUNT; i++) {
-    if (source == IDLE + 1) {
-      rainbow(frame[i], now % RAINBOW_MS * 65536 / RAINBOW_MS + i * 65536 / LED_COUNT);
-    } else {
-      const uint32_t glow = source == IDLE + 2 ? cometGlow(i, now * COMET_SPEED % COMET_PATH) : 65536;
-      for (uint8_t c = 0; c < 3; c++) frame[i][c] = sIdleRgb[c] * glow >> 8;
-    }
-  }
-}
-
 // Quanto tempo leva para a barra passar para outra fonte
 static uint32_t fadeTime(uint8_t to) {
   if (to == OFF) return 0;
@@ -174,7 +137,7 @@ static uint32_t fadeTime(uint8_t to) {
 static void compose(uint32_t now) {
   uint16_t frame[LED_COUNT][3] = {};
   if (source == TEST) drawTest(now - testStart, frame);
-  else if (source > IDLE) drawIdle(now, frame);
+  else if (source > IDLE) idleDraw(source - IDLE, now, sIdleRgb, frame);
   else if (source == SIMHUB)
     for (uint32_t i = 0; i < LED_COUNT; i++)
       for (uint8_t c = 0; c < 3; c++) frame[i][c] = simhub[i][c] * 256;
@@ -218,7 +181,7 @@ void ledsLoop(uint32_t now, bool suspended) {
   }
 
   // Parado, a cor vai arredondada e o quadro só se repete. A barra de RPM do SimHub cai aqui: aparece na hora.
-  const bool moving = now - fadeAt < fadeMs || source == TEST || source == IDLE + 1 || source == IDLE + 2;
+  const bool moving = now - fadeAt < fadeMs || source == TEST || (source > IDLE && source != IDLE + IDLE_SOLID);
   const uint32_t wait = moving ? FRAME_MS : newFrame ? 0 : REFRESH_MS;
   if (now - drawnAt < wait || ws2812Busy()) return;
   newFrame = false;

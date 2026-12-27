@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import textwrap
@@ -16,7 +17,7 @@ from PySide6.QtWidgets import QApplication
 from ontrack import board, devices
 from ontrack.board import CONNECTED, CONNECTING, DISCONNECTED, Transport
 from ontrack.demo import DemoTransport
-from ontrack.devices import app_link, firmware, hid_link, rim, usb
+from ontrack.devices import app_link, firmware, hid_link, iflag, rim, usb
 from ontrack.devices.device import BUSY, OFF, ON, Device
 from ontrack.devices.openffboard import BaseDevice
 
@@ -341,6 +342,23 @@ class RimDeviceTest(unittest.TestCase):
         self.device.unsupported.connect(missing.append)
         self.connect()
         self.assertEqual(missing, [rim.IDLEBR.key])
+
+    def test_every_animation_of_the_firmware_is_offered(self):
+        for folder, device in (("aro-usb", rim.RimDevice), ("iflag", iflag.IFlagDevice)):
+            with self.subTest(folder):
+                with open(os.path.join(ROOT, "firmware", folder, "src", "idle.h"), encoding="utf-8") as f:
+                    kinds = re.findall(r"IDLE_\w+", re.search(r"enum IdleKind[^{]*{(.*?)}", f.read(), re.S)[1])
+                idle = device.PARAMS["idle"]
+                self.assertEqual(kinds[-1], "IDLE_COUNT")
+                self.assertEqual([v for _, v in idle.choices], list(range(len(kinds) - 1)))
+                self.assertEqual((idle.min, idle.max), (0, len(kinds) - 2))
+
+    def test_new_animations_need_the_new_firmware(self):
+        for idle, old, new, first in ((rim.IDLE, "2.7.0", "2.8.0", 4), (iflag.IDLE, "1.0.0", "1.1.0", 3)):
+            offered = lambda fw: [v for _, v in idle.choices if idle.choice_if(v, {"fw": fw})]
+            self.assertEqual(offered(old), list(range(first)))
+            self.assertEqual(offered(""), list(range(first)))
+            self.assertEqual(offered(new), list(range(first + 10)))
 
     def test_demo_gives_way_to_the_real_rim(self):
         self.device.set_demo(True)

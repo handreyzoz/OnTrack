@@ -158,6 +158,16 @@
                         <ComboBoxItem>Arco-íris</ComboBoxItem>
                         <ComboBoxItem>Cometa</ComboBoxItem>
                         <ComboBoxItem>Cor fixa</ComboBoxItem>
+                        <ComboBoxItem Visibility="{Binding HasAllIdles, Converter={StaticResource Visible}}">Respirar</ComboBoxItem>
+                        <ComboBoxItem Visibility="{Binding HasAllIdles, Converter={StaticResource Visible}}">Do centro</ComboBoxItem>
+                        <ComboBoxItem Visibility="{Binding HasAllIdles, Converter={StaticResource Visible}}">Onda</ComboBoxItem>
+                        <ComboBoxItem Visibility="{Binding HasAllIdles, Converter={StaticResource Visible}}">Estrelas</ComboBoxItem>
+                        <ComboBoxItem Visibility="{Binding HasAllIdles, Converter={StaticResource Visible}}">Fogo</ComboBoxItem>
+                        <ComboBoxItem Visibility="{Binding HasAllIdles, Converter={StaticResource Visible}}">Aurora</ComboBoxItem>
+                        <ComboBoxItem Visibility="{Binding HasAllIdles, Converter={StaticResource Visible}}">Largada</ComboBoxItem>
+                        <ComboBoxItem Visibility="{Binding HasAllIdles, Converter={StaticResource Visible}}">Conta-giros</ComboBoxItem>
+                        <ComboBoxItem Visibility="{Binding HasAllIdles, Converter={StaticResource Visible}}">Safety car</ComboBoxItem>
+                        <ComboBoxItem Visibility="{Binding HasAllIdles, Converter={StaticResource Visible}}">Brasil</ComboBoxItem>
                     </ComboBox>
                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0"
                                 Visibility="{Binding IdleUsesColor, Converter={StaticResource Visible}}">

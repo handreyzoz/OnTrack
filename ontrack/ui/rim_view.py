@@ -84,6 +84,6 @@ class ButtonsPage(Page):
 class RimView(OnTrackView):
     def __init__(self, device: RimDevice, prefs: QSettings):
         leds = LedsPage(device, "Barra de LEDs", "Enche de branco da esquerda para a direita e pisca vermelho 1 vez, verde 2 e azul 3.",
-                        "Em espera (sem jogo)", "Usada no cometa e na cor fixa.", extras=(rim.LEDREV,))
+                        "Em espera (sem jogo)", extras=(rim.LEDREV,))
         super().__init__(device, prefs, "rim_page", "Ligue o seu aro", "Encaixe o aro na base ou ligue o cabo USB dele. Ele é encontrado sozinho.",
                          [("Botões", "buttons", ButtonsPage(device)), ("LEDs", "leds", leds)])

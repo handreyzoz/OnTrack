@@ -55,7 +55,8 @@ class SourceTest(unittest.TestCase):
     """O app e o firmware/iflag têm que dizer a mesma coisa."""
 
     def test_settings_are_the_ones_in_the_firmware(self):
-        rows = re.findall(r'\{"(\w+)", &\w+(?:\[\d\])?, (\d+), (\d+), (\d+)\}', source("settings.cpp"))
+        code = source("settings.cpp").replace("IDLE_COUNT - 1", str(len(iflag.IDLE.choices) - 1))   # a lista é conferida em test_devices
+        rows = re.findall(r'\{"(\w+)", &\w+(?:\[\d\])?, (\d+), (\d+), (\d+)\}', code)
         self.assertEqual({cmd: (int(low), int(high), int(default)) for cmd, low, high, default in rows},
                          {cmd: (p.min, p.max, p.default) for cmd, p in iflag.IFlagDevice.PARAMS.items()})
 
@@ -164,7 +165,10 @@ WINDOW = textwrap.dedent("""
     wait(lambda: leds.simhub_lbl.isVisible())
     colors = leds.findChildren(ColorCard)[0]
     out["leds"] = [leds.isVisible(), leds.simhub_lbl.isVisible(), colors.buttons[1].isEnabled()]
-    win.iflag.set_value("iflag.0.idle", 2)               # a cor só vale na cor fixa
+    idle = next(c for c in leds.findChildren(SettingCard) if c.p.cmd == "idle")
+    offered = lambda: [sum(b.isVisible() for b in idle.seg.buttons()), idle.more_lbl.isVisible()]
+    out["offered"] = [offered()]
+    win.iflag.set_value("iflag.0.idle", 2)               # a cor só vale nas animações de uma cor
     colors.buttons[1].click()                            # #FF5000
     wait(lambda: fake.rim.config["idler"] == 255 and fake.rim.config["idle"] == 2)
     out["color"] = [fake.rim.config[c] for c in ("idler", "idleg", "idleb")]
@@ -188,6 +192,14 @@ WINDOW = textwrap.dedent("""
     out["still_open"] = [win.isVisible(), win.toast.text()]
     wait(lambda: update.phase == "idle")
     out["done"] = [firmware.title_lbl.text(), firmware.result_lbl.text()]
+    view.tabs.button(0).click()
+    out["offered"].append(offered())
+    idle.seg.button(6).click()                           # cobrinha
+    out["colored"] = [colors.buttons[1].isEnabled()]
+    idle.seg.button(7).click()                           # quadriculada
+    out["colored"].append(colors.buttons[1].isEnabled())
+    wait(lambda: fake.rim.config["idle"] == 7)
+    out["chosen"] = fake.rim.config["idle"]
     win._on_usb("iflag", False)
     view.go(0)
     win._on_usb("iflag-atualizacao", True)
@@ -210,6 +222,9 @@ class WindowTest(unittest.TestCase):
             "off": ["iFlag OnTrack", "Ligue o seu iFlag", True],
             "leds": [True, True, False],
             "color": [255, 80, 0],
+            "offered": [[3, True], [13, False]],
+            "colored": [True, False],
+            "chosen": 7,
             "before_test": [True, True],
             "test": [1, False, False],
             "position": [1, 1, 0],

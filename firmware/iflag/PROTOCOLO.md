@@ -29,7 +29,7 @@ verde 2 e azul 3.
 
 ### `info`
 ```json
-{"info":{"fw":"1.0.0","model":"iflag","name":"OnTrack iFlag","leds":64,"boot":1}}
+{"info":{"fw":"1.1.0","model":"iflag","name":"OnTrack iFlag","leds":64,"boot":1}}
 ```
 
 ### `config`
@@ -43,9 +43,12 @@ verde 2 e azul 3.
 | `flip` | 0 ou 1 | 0 | 1 espelha a imagem |
 | `zigzag` | 0 ou 1 | 0 | 1 se, no painel, uma linha de LEDs vai e a seguinte volta |
 | `bright` | 0 a 100 | 30 | brilho máximo, em %. O brilho do SimHub vale em cima deste |
-| `idle` | 0 a 2 | 1 | o que aparece sem o SimHub: 0 apagado, 1 arco-íris, 2 cor fixa |
-| `idler`, `idleg`, `idleb` | 0 a 255 | 0, 80, 255 | vermelho, verde e azul da cor fixa |
+| `idle` | 0 a 12 | 1 | o que aparece sem o SimHub, da lista abaixo |
+| `idler`, `idleg`, `idleb` | 0 a 255 | 0, 80, 255 | vermelho, verde e azul da cor das animações 2 a 6 |
 | `idlebr` | 0 a 100 | 50 | brilho da espera, em % de `bright` |
+
+Animações: 0 apagado, 1 arco-íris, 2 cor fixa, 3 pista, 4 chuva, 5 ondas, 6 cobrinha, 7 quadriculada, 8 Brasil, 9 contagem, 10 fogo,
+11 plasma, 12 coração. Da 3 em diante, só com o firmware 1.1.0 ou mais novo: um mais antigo usa a 2 no lugar.
 
 ### `state`
 ```json

@@ -1,5 +1,6 @@
 #include "leds.h"
 
+#include "idle.h"
 #include "settings.h"
 #include "ws2812.h"
 
@@ -28,7 +29,6 @@ static constexpr uint32_t TEST_MS = SWEEP_MS + GAP_MS + LETTER_MS + GAP_MS + 6 *
 // Uma linha por byte, com o ponto da esquerda no bit mais alto.
 static constexpr uint8_t LETTER[PANEL_SIDE] = {0x7E, 0x60, 0x60, 0x7C, 0x60, 0x60, 0x60, 0x00};
 
-static constexpr uint32_t RAINBOW_MS = 6000;    // uma volta do arco-íris
 static constexpr uint32_t LED_CHANNEL_MA = 20;  // uma cor de um LED no máximo
 static constexpr uint32_t LED_IDLE_MA = 1;      // cada LED apagado
 
@@ -41,7 +41,6 @@ static bool newFrame = false;
 
 // O que o painel está mostrando. De um para outro, as luzes passam aos poucos.
 static constexpr uint8_t OFF = 0, START = 1, TEST = 2, SIMHUB = 3, IDLE = 4;  // IDLE + sIdle: cada espera é uma fonte
-static constexpr uint8_t RAINBOW = IDLE + 1;  // a outra é a cor fixa
 static uint8_t source = OFF;
 static uint8_t show = OFF;  // START ou TEST enquanto um deles roda
 static uint32_t showAt = 0;
@@ -130,25 +129,6 @@ static void drawTest(uint32_t t, uint16_t frame[LED_COUNT][3]) {
   }
 }
 
-// hue: de 0 a 65535, a volta completa
-static void rainbow(uint16_t led[3], uint16_t hue) {
-  const uint8_t from = hue / 21846;  // passa do vermelho para o verde, o azul e de volta
-  const uint32_t mix = hue % 21846 * 3 * 255 >> 8;
-  led[from] = FULL - mix;
-  led[(from + 1) % 3] = mix;
-}
-
-static void drawIdle(uint32_t now, uint16_t frame[LED_COUNT][3]) {
-  for (uint32_t i = 0; i < LED_COUNT; i++) {
-    if (source == RAINBOW) {  // em diagonal; o painel mostra quase meia volta por vez
-      const uint32_t place = (i % PANEL_SIDE + i / PANEL_SIDE) * 65536 / (4 * PANEL_SIDE);
-      rainbow(frame[i], now % RAINBOW_MS * 65536 / RAINBOW_MS + place);
-    } else {
-      for (uint8_t c = 0; c < 3; c++) frame[i][c] = sIdleRgb[c] * 256;
-    }
-  }
-}
-
 // Quanto tempo leva para o painel passar para outra fonte
 static uint32_t fadeTime(uint8_t to) {
   if (to == OFF || to == START) return 0;
@@ -162,7 +142,7 @@ static void compose(uint32_t now) {
   uint16_t frame[LED_COUNT][3] = {};
   if (source == START) drawStart(now - showAt, frame);
   else if (source == TEST) drawTest(now - showAt, frame);
-  else if (source > IDLE) drawIdle(now, frame);
+  else if (source > IDLE) idleDraw(source - IDLE, now, sIdleRgb, frame);
   else if (source == SIMHUB)
     for (uint32_t i = 0; i < LED_COUNT; i++)
       for (uint8_t c = 0; c < 3; c++) frame[i][c] = simhub[i][c] * 256;
@@ -207,7 +187,7 @@ void ledsLoop(uint32_t now, bool suspended) {
   }
 
   // Parado, a cor vai arredondada e o quadro só se repete. O SimHub cai aqui: a imagem dele aparece na hora.
-  const bool moving = now - fadeAt < fadeMs || source == START || source == RAINBOW;
+  const bool moving = now - fadeAt < fadeMs || source == START || (source > IDLE && source != IDLE + IDLE_SOLID);
   const uint32_t wait = moving ? FRAME_MS : newFrame ? 0 : REFRESH_MS;
   if (now - drawnAt < wait || ws2812Busy()) return;
   newFrame = false;
