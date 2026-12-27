@@ -19,7 +19,7 @@ O aro aparece no Windows como três dispositivos HID. Cada programa abre só o s
 | Página de uso | Uso | Para quê | Quem abre |
 |---|---|---|---|
 | `0x0001` | `0x05` | controle de jogo: 32 botões e os eixos X e Y parados no centro | os jogos |
-| `0xFF00` | `0x01` | LEDs, no protocolo HID padrão do SimHub | o SimHub |
+| `0xFF00` | `0x01` | LEDs, no protocolo HID padrão do SimHub | o SimHub ou o app, um por vez |
 | `0xFF01` | `0x01` | **canal do OnTrack** | o app |
 
 O app acha o aro procurando VID, PID e página de uso `0xFF01`. Tirar o aro do engate é igual a tirar o cabo USB:
@@ -104,7 +104,7 @@ Animações: 0 apagado, 1 arco-íris, 2 cometa, 3 cor fixa, 4 respirar, 5 do cen
 ```
 O aro manda sozinho quando algo muda e a cada 5 s. Não precisa pedir nem assinar.
 - `btn`: o bit 0 é o botão 1, com a mesma numeração do Windows. No exemplo, os botões 1 e 3. Inclui os que o `hide` esconde do jogo.
-- `simhub`: se o SimHub está mandando cores para os LEDs.
+- `simhub`: se alguém está mandando cores para os LEDs, seja o SimHub ou o OnTrack.
 
 ### Erros
 `{"erro":"json"}`, `{"erro":"get"}`, `{"erro":"test"}`, `{"erro":"update"}` e `{"erro":"desconhecido"}`.
@@ -121,6 +121,21 @@ O aro manda sozinho quando algo muda e a cada 5 s. Não precisa pedir nem assina
 
 A montagem muda em `src/config.h`, e `info.buttons` diz o total.
 Quais botões ficam em que ponto da foto de cada `model` é decisão do app.
+
+## Cores dos LEDs
+Vão pela página de uso `0xFF00`, em relatórios de 64 bytes, só do PC para o aro. É o protocolo HID padrão do SimHub:
+
+| Byte | Conteúdo |
+|---|---|
+| 0 | ID do relatório: `0x68` |
+| 1 | primeiro LED deste relatório, a partir do 0 |
+| 2 | quantos LEDs vêm a seguir, no máximo 20 |
+| 3 | `0` ainda falta um pedaço do quadro, `1` acabou, pode mostrar, `2` alguém conectou, `3` não vou mandar mais |
+| 4 a 63 | vermelho, verde e azul de cada LED |
+
+- Repita o quadro mesmo sem mudança: depois de 6 s sem nenhum, o aro volta para a espera. Com `3`, ele volta na hora.
+- O aro não sabe quem está mandando, e dois programas juntos fariam as luzes pular de um para o outro. Por isso, antes de começar,
+  o OnTrack olha o `simhub` do `state`: se já está `true`, outro programa está mandando, e ele espera.
 
 ## Atualização
 Só existe se o `info` tiver `boot`, a versão do programa de atualização. Depois do `{"update":1}`, o aro sai do USB e volta como
@@ -158,4 +173,4 @@ little-endian:
 - `tools/testar_aro.py` é um exemplo completo e curto: abrir pela página de uso, mandar, juntar as linhas e tratar queda.
 - A leitura com espera (`read(64, timeout)`) trava quem chama: use uma thread, ou um `QTimer` com espera zero.
 - Toda escrita leva os 64 bytes, com o ID no primeiro.
-- Os LEDs são do SimHub. O app não manda cores, só `bright`, `ledrev`, os ajustes de espera e o teste.
+- Pelo canal do OnTrack vão só `bright`, `ledrev`, os ajustes de espera e o teste. As cores vão pelo canal dos LEDs, acima.

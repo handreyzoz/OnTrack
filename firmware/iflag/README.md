@@ -1,6 +1,6 @@
 # iFlag (STM32 Blue Pill)
 
-Painel de LEDs 8x8 com as bandeiras, as marchas e o spotter do SimHub. É ligado por USB, sem driver e sem porta COM, e
+Painel de LEDs 8x8 com as bandeiras e as marchas, do OnTrack ou do SimHub. É ligado por USB, sem driver e sem porta COM, e
 atualiza pelo próprio cabo. A conversa com o app está em [PROTOCOLO.md](PROTOCOLO.md).
 
 No OnTrack, ele aparece sozinho em **Equipamentos**, com o brilho, a espera, a posição da imagem, o teste e a atualização.
@@ -61,7 +61,7 @@ Ele grava o **programa de atualização** (`boot/`, os primeiros 10 KB) e o **fi
 placa e solte quando aparecer a tentativa de conexão.
 
 ## Testar
-Ao ligar, o painel enche de branco de baixo para cima e passa para a animação de espera (de fábrica, o quadriculado da logo da OnTrack), até o SimHub assumir. No OnTrack, a aba **Posição**
+Ao ligar, o painel enche de branco de baixo para cima e passa para a animação de espera (de fábrica, o quadriculado da logo da OnTrack), até um jogo começar. No OnTrack, a aba **Posição**
 mostra como a imagem tem que ficar e tem o botão de teste. Sem o app, use o `tools/testar_iflag.py`, que também mede o USB (instale
 antes com `pip install hidapi`):
 ```
@@ -93,6 +93,8 @@ Leva alguns segundos. O painel fica azul e vai enchendo de verde, e o iFlag volt
 - **Entrou nesse modo sem querer:** sem ninguém gravando, ele volta ao normal em 1 minuto.
 
 ## SimHub
+Só é preciso se você quiser as imagens dele, como o spotter: sem o SimHub, quem mostra as marchas e as bandeiras é o OnTrack.
+
 1. Feche o SimHub, inclusive no ícone perto do relógio.
 2. Rode o `simhub/instalar.bat`.
 3. Abra o SimHub, vá em **Devices → Add new device** e escolha o **OnTrack iFlag**. Ele não aparece sozinho na lista.

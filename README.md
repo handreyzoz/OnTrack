@@ -8,7 +8,7 @@
 
 O OnTrack é um app para Windows que reúne a base, os aros e o iFlag do simulador num lugar só.
 Ligue um equipamento no USB e ele aparece sozinho, com foto, estado e telas próprias.
-Abra um jogo e o OnTrack também reconhece: mostra a telemetria ao vivo e aplica o perfil daquele jogo.
+Abra um jogo e o OnTrack também reconhece: mostra a telemetria ao vivo, acende o aro e o iFlag e aplica o perfil daquele jogo.
 
 ![Início, com a base, os aros e o iFlag](docs/inicio.png)
 
@@ -66,7 +66,17 @@ Depois disso, o que você mudar durante o jogo fica como você deixou. Os ajuste
 | Automobilista 2 | nas opções do jogo, **Shared Memory** em **Project CARS 2** |
 | Euro Truck Simulator 2 | o plugin [scs-sdk-plugin](https://github.com/RenCloud/scs-sdk-plugin/releases): copie o `scs-telemetry.dll` (Win64) para a pasta `bin\win_x64\plugins` do jogo |
 
-O OnTrack só lê: não muda nada no jogo. As luzes do aro e as bandeiras do iFlag continuam vindo do SimHub, que pode ficar aberto junto.
+O OnTrack só lê: não muda nada no jogo.
+
+### Luzes do aro e do iFlag
+Na pista, o aro OnTrack mostra a barra de giro e pisca em azul na hora de trocar a marcha. O iFlag mostra a marcha e as bandeiras.
+Você escolhe em que giro a barra começa e em que giro ela avisa a troca.
+
+![Luzes, com quem manda nelas e a prévia ao vivo](docs/luzes.png)
+
+- **Automático**: o OnTrack acende os dois, e dá lugar ao SimHub enquanto ele estiver aberto.
+- **OnTrack**: para quem usa o SimHub para outras coisas ao mesmo tempo. Desligue nele o aro e o iFlag.
+- **SimHub**: o OnTrack não acende nada. O spotter do iFlag, por enquanto, só existe nele.
 
 ## Aro OnTrack
 Aro com USB próprio, feito com uma Blue Pill (STM32): 2 borboletas, 4 botões, 2 encoders e 10 LEDs de RPM.
@@ -75,7 +85,7 @@ As peças, as ligações e o firmware estão em [`firmware/aro-usb/`](firmware/a
 ![Botões do aro ao vivo](docs/aro-botoes.png)
 
 - **Botões**: cada um acende na foto quando é apertado, com o mesmo número que o jogo vê.
-- **LEDs**: brilho, ordem, teste e a animação que aparece quando não há jogo (13 opções, como cometa, fogo, largada e conta-giros, ou apagado). Durante o jogo, quem manda nas cores é o SimHub, que pode ficar aberto junto.
+- **LEDs**: brilho, ordem, teste e a animação que aparece quando não há jogo (13 opções, como cometa, fogo, largada e conta-giros, ou apagado). Durante o jogo, eles mostram o giro (veja [Jogos](#jogos)).
 - **Firmware**: o app avisa quando tem uma versão mais nova e grava com um clique, pelo próprio cabo USB. Se o cabo soltar no meio, é só ligar de novo e repetir.
 
 Os ajustes ficam gravados no próprio aro.
@@ -89,14 +99,14 @@ O app reconhece os dois e mostra os botões e eixos ao vivo, com os mesmos núme
 É só leitura: o OnTrack não grava nada neles nem mexe no firmware, e só lê o aro enquanto a tela de botões está aberta ou se um botão dele for atalho.
 
 ## iFlag OnTrack
-Painel de LEDs 8x8 com as bandeiras, as marchas e o spotter do SimHub, feito com uma Blue Pill (STM32).
+Painel de LEDs 8x8 com as bandeiras e as marchas, feito com uma Blue Pill (STM32).
 As peças, as ligações, o firmware e o perfil do SimHub estão em [`firmware/iflag/`](firmware/iflag/README.md).
 
-- **LEDs**: brilho, teste e o que aparece com o SimHub fechado (13 opções, como a bandeira da logo da OnTrack, um carro na pista e a cobrinha, ou apagado). A escolha fica gravada no iFlag: ao ligar, ela aparece sem nada aberto no PC.
+- **LEDs**: brilho, teste e o que aparece sem jogo (13 opções, como a bandeira da logo da OnTrack, um carro na pista e a cobrinha, ou apagado). A escolha fica gravada no iFlag: ao ligar, ela aparece sem nada aberto no PC.
 - **Posição**: gira e espelha a imagem, para o painel poder ser montado de qualquer lado.
 - **Firmware**: atualiza pelo próprio cabo USB, como o aro.
 
-As imagens são sempre do SimHub, que pode ficar aberto junto.
+Durante o jogo, as imagens são do OnTrack ou do SimHub (veja [Jogos](#jogos)).
 
 | LEDs | Posição |
 |---|---|

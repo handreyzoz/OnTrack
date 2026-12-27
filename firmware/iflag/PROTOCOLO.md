@@ -14,7 +14,7 @@ do aro, descritos em [../aro-usb/PROTOCOLO.md](../aro-usb/PROTOCOLO.md). Aqui es
 
 | Página de uso | Uso | Para quê | Quem abre |
 |---|---|---|---|
-| `0xFF00` | `0x01` | LEDs, no protocolo HID padrão do SimHub | o SimHub |
+| `0xFF00` | `0x01` | LEDs, no protocolo HID padrão do SimHub | o SimHub ou o app, um por vez |
 | `0xFF01` | `0x01` | canal do OnTrack | o app |
 
 Não há controle de jogo: o iFlag não tem botões.
@@ -43,7 +43,7 @@ verde 2 e azul 3.
 | `flip` | 0 ou 1 | 0 | 1 espelha a imagem |
 | `zigzag` | 0 ou 1 | 0 | 1 se, no painel, uma linha de LEDs vai e a seguinte volta |
 | `bright` | 0 a 100 | 30 | brilho máximo, em %. O brilho do SimHub vale em cima deste |
-| `idle` | 0 a 13 | 13 | o que aparece sem o SimHub, da lista abaixo |
+| `idle` | 0 a 13 | 13 | o que aparece sem jogo, da lista abaixo |
 | `idler`, `idleg`, `idleb` | 0 a 255 | 0, 80, 255 | vermelho, verde e azul da cor das animações 2 a 6 |
 | `idlebr` | 0 a 100 | 50 | brilho da espera, em % de `bright` |
 
@@ -54,10 +54,10 @@ Animações: 0 apagado, 1 arco-íris, 2 cor fixa, 3 pista, 4 chuva, 5 ondas, 6 c
 ```json
 {"state":{"simhub":true}}
 ```
-O iFlag manda sozinho quando muda e a cada 5 s. `simhub` diz se o SimHub está mandando imagens.
+O iFlag manda sozinho quando muda e a cada 5 s. `simhub` diz se alguém está mandando imagens, seja o SimHub ou o OnTrack.
 
-## Imagens do SimHub
-São 64 cores (R, G, B), linha por linha, a partir do canto de cima à esquerda: 4 relatórios `0x68`, com 20, 20, 20 e 4 cores. O painel só
+## Imagens
+Vão como as [cores dos LEDs do aro](../aro-usb/PROTOCOLO.md#cores-dos-leds). São 64 cores (R, G, B), linha por linha, a partir do canto de cima à esquerda: 4 relatórios `0x68`, com 20, 20, 20 e 4 cores. O painel só
 muda quando chega o último.
 
 ## Atualização

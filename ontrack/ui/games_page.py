@@ -1,18 +1,21 @@
-"""Jogos: a telemetria ao vivo do jogo aberto e o perfil que entra com cada jogo."""
+"""Jogos: a telemetria ao vivo do jogo aberto, as luzes do aro e do iFlag e o perfil que entra com cada jogo."""
 
-from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QPainter
-from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
+from .. import lights
 from ..devices.device import BUSY, OFF, ON
 from ..game_profiles import GameProfiles
 from ..games import GAMES, Game, readers
 from ..games.readers import Telemetry
+from ..lights import Lights
 from . import icons, theme
 from .home import StatusDot
+from .led_pictures import LedPicture
 from .pages import Page, grid_of
 from .theme import qc
-from .widgets import StatTile, label, section
+from .widgets import SettingCard, StatTile, label, section
 
 FLAG_COLORS = {readers.GREEN: theme.GREEN, readers.YELLOW: theme.YELLOW, readers.BLUE: theme.CYAN, readers.RED: theme.RED,
                readers.REPAIR: theme.YELLOW, readers.SLIPPERY: theme.YELLOW}
@@ -20,7 +23,7 @@ NONE, NEW = object(), object()           # as escolhas da lista que não são um
 
 
 def gear_name(gear: int) -> str:
-    return {-1: "R", 0: "N"}.get(gear, str(gear))
+    return "R" if gear < 0 else str(gear or "N")
 
 
 class RpmBar(QWidget):
@@ -106,6 +109,46 @@ class LiveCard(QFrame):
             self.flag.set(t.flag or "Nenhuma", FLAG_COLORS.get(t.flag) if t.flag else theme.FAINT)
 
 
+class LightsCard(QFrame):
+    """Quem manda nas luzes de cada equipamento, e o que elas mostram agora."""
+
+    def __init__(self, control: Lights):
+        super().__init__()
+        self.setObjectName("card")
+        self.full_row = True
+        self.control = control
+        self.bar, self.panel = LedPicture(10, 1, 230), LedPicture(8, 8, 96)
+        self.bar.setFixedSize(230, 34)
+        self.panel.setFixedSize(96, 96)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(18, 14, 18, 14)
+        row.setSpacing(16)
+        self.status: dict[str, QLabel] = {}
+        texts = QVBoxLayout()
+        texts.setSpacing(2)
+        texts.addStretch()
+        for lamp in control.lamps:
+            if self.status:
+                texts.addSpacing(10)
+            texts.addWidget(label(lamp.device.known.name, "cardTitle"))
+            self.status[lamp.device.known.key] = label("", "cardHelp", wrap=True)
+            texts.addWidget(self.status[lamp.device.known.key])
+        texts.addStretch()
+        row.addLayout(texts, 1)
+        row.addWidget(self.bar)
+        row.addWidget(self.panel)
+        control.changed.connect(self._refresh)
+        self._refresh()
+
+    def _refresh(self):
+        for lamp in self.control.lamps:
+            self.status[lamp.device.known.key].setText(lamp.status)
+
+    def draw(self):
+        self.bar.set_colors(self.control.bar)
+        self.panel.set_colors(self.control.panel)
+
+
 class ProfileCombo(QComboBox):
     def __init__(self):
         super().__init__()
@@ -157,11 +200,12 @@ class GameCard(QFrame):
 
 class GamesPage(Page):
     title = "Jogos"
-    subtitle = "O OnTrack reconhece o jogo, lê a telemetria e troca o perfil."
+    subtitle = "O OnTrack reconhece o jogo, lê a telemetria, acende as luzes e troca o perfil."
 
     links_changed = Signal()
+    FRAME_MS = 40                        # a telemetria chega mais rápido do que o olho precisa na tela
 
-    def __init__(self, profiles: GameProfiles):
+    def __init__(self, profiles: GameProfiles, control: Lights):
         super().__init__()
         self.profiles, self.watcher, self.store = profiles, profiles.watcher, profiles.store
         self.body.addWidget(section("Agora"))
@@ -175,10 +219,17 @@ class GamesPage(Page):
         for c in self.cards:
             c.chosen.connect(self._choose)
         self.body.addLayout(grid_of(self.cards))
+        self.body.addSpacing(6)
+        self.body.addWidget(section("Luzes do aro e do iFlag"))
+        self.lights = LightsCard(control)
+        self.body.addLayout(grid_of([SettingCard(lights.SOURCE, control), self.lights, SettingCard(lights.FIRST, control),
+                                     SettingCard(lights.SHIFT, control)]))
         self.body.addStretch()
 
+        self._frame = QTimer(self, singleShot=True, interval=self.FRAME_MS, timeout=self._refresh_live)
         self.watcher.game_changed.connect(lambda _: self._refresh_game())
-        self.watcher.telemetry_changed.connect(lambda _: self.isVisible() and self._refresh_live())
+        self.watcher.telemetry_changed.connect(lambda _: self._soon())
+        control.drawn.connect(self._soon)
         for device in (profiles.board, profiles.rim):
             device.state_changed.connect(lambda _: self.refresh())
         self.refresh()
@@ -198,8 +249,13 @@ class GamesPage(Page):
             c.dot.set(ON if c.game is self.watcher.game else OFF)
         self._refresh_live()
 
+    def _soon(self):
+        if self.isVisible() and not self._frame.isActive():
+            self._frame.start()
+
     def _refresh_live(self):
         self.live.show_game(self.watcher.game, self.watcher.telemetry)
+        self.lights.draw()
 
     def _choose(self, game: Game, choice):
         if choice is NEW:

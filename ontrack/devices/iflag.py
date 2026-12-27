@@ -1,6 +1,6 @@
-"""O iFlag (firmware/iflag) como equipamento: o painel de LEDs 8x8 com as bandeiras e marchas do SimHub.
+"""O iFlag (firmware/iflag) como equipamento: o painel de LEDs 8x8 com as bandeiras e as marchas.
 
-As imagens são sempre do SimHub, que fala direto com ele. Aqui ficam os ajustes, o teste e o firmware.
+As imagens são do ontrack/lights.py ou do SimHub. Aqui ficam os ajustes, o teste e o firmware.
 """
 
 from functools import partial
@@ -17,7 +17,7 @@ _param = partial(param, IFLAG)
 # Faixas e padrões do PROTOCOLO.md
 BRIGHT = _param("bright", "Brilho máximo", "Vale para tudo, e o brilho do SimHub vale em cima deste. Uma bandeira que enche o "
                 "painel fica mais fraca, para caber na energia do USB.", 0, 100, 30, "%")
-IDLE = _param("idle", "Animação", "O que o painel mostra enquanto o SimHub não manda imagens.", 0, 13, 13, kind=CHOICE,
+IDLE = _param("idle", "Animação", "O que o painel mostra enquanto nenhum jogo manda imagens.", 0, 13, 13, kind=CHOICE,
               choices=[("Apagado", 0), ("OnTrack", 13), ("Arco-íris", 1), ("Cor fixa", 2), ("Pista", 3), ("Chuva", 4), ("Ondas", 5),
                        ("Cobrinha", 6), ("Quadriculada", 7), ("Brasil", 8), ("Contagem", 9), ("Fogo", 10), ("Plasma", 11),
                        ("Coração", 12)], choice_if=since(("1.1.0", 3), ("1.2.0", 13)))
