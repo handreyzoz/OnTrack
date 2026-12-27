@@ -81,6 +81,7 @@ def list_ports() -> list[tuple[str, str, bool]]:
 class Board(QObject):
     state_changed = Signal(str)
     value_changed = Signal(str, int)      # chave do parâmetro, valor
+    chosen = Signal(str, object, int)     # um ajuste que a pessoa mudou: chave, valor de antes (ou None) e o novo
     unsupported = Signal(str)             # chave que o firmware não reconhece
     telemetry = Signal(dict)
     dirty_changed = Signal(bool)          # há mudanças não gravadas na placa
@@ -264,7 +265,7 @@ class Board(QObject):
     def set_value(self, key: str, value: int, immediate: bool = False):
         """Muda um parâmetro. Movimentos rápidos de slider são agrupados."""
         p = settings.BY_KEY[key]
-        value = int(value)
+        value, before = int(value), self.values.get(key)
         self.values[key] = value
         self.value_changed.emit(key, value)
         self._pending_set[key] = value
@@ -275,6 +276,7 @@ class Board(QObject):
             self._send_pending()
         elif not self._throttle_timer.isActive():
             self._throttle_timer.start()
+        self.chosen.emit(key, before, value)
         if p.cmd == "filterProfile_id":
             # As frequências mostradas dependem do perfil de filtro escolhido
             QTimer.singleShot(150, lambda: self.refresh(settings.COND_FILTER[1:]))

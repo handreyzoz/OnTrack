@@ -68,15 +68,28 @@ Depois disso, o que você mudar durante o jogo fica como você deixou. Os ajuste
 
 O OnTrack só lê: não muda nada no jogo.
 
+### Uma rotação para cada carro
+Ligue a opção na tela **Jogos** e mude a rotação com o carro na pista, pelo atalho do volante ou pelo app. O OnTrack guarda para aquele carro, e ela volta sozinha quando você entrar nele de novo.
+
+![Rotação de cada carro, com a lista do que foi guardado](docs/carros.png)
+
+- **No Le Mans Ultimate** não precisa escolher: vale a rotação que o jogo informa para cada carro. Se você mudar, vale a sua.
+- **Só troca com o carro devagar**, abaixo de 20 km/h, e com o volante dentro da nova rotação.
+- **Ao fechar o jogo**, volta a rotação que estava antes. Nada disso é gravado na placa.
+- **Se o jogo pede a rotação do volante** nas opções dele, como o Assetto Corsa, ele mesmo já adapta cada carro: deixe a base sempre com a mesma.
+
 ### Luzes do aro e do iFlag
-Na pista, o aro OnTrack mostra a barra de giro e pisca em azul na hora de trocar a marcha. O iFlag mostra a marcha e as bandeiras.
+Na pista, o aro OnTrack mostra a barra de giro e pisca em azul na hora de trocar a marcha. O iFlag mostra a marcha, as bandeiras e se há um carro do seu lado.
 Você escolhe em que giro a barra começa e em que giro ela avisa a troca.
 
 ![Luzes, com quem manda nelas e a prévia ao vivo](docs/luzes.png)
 
 - **Automático**: o OnTrack acende os dois, e dá lugar ao SimHub enquanto ele estiver aberto.
 - **OnTrack**: para quem usa o SimHub para outras coisas ao mesmo tempo. Desligue nele o aro e o iFlag.
-- **SimHub**: o OnTrack não acende nada. O spotter do iFlag, por enquanto, só existe nele.
+- **SimHub**: o OnTrack não acende nada.
+
+**Carro do lado.** A borda esquerda ou direita do iFlag acende em laranja enquanto houver um carro ali, sem esconder a marcha.
+Funciona no Assetto Corsa EVO, no Le Mans Ultimate, no Automobilista 2 e no iRacing. O Assetto Corsa e o Euro Truck Simulator 2 não dizem onde estão os outros.
 
 ## Aro OnTrack
 Aro com USB próprio, feito com uma Blue Pill (STM32): 2 borboletas, 4 botões, 2 encoders e 10 LEDs de RPM.
@@ -99,7 +112,7 @@ O app reconhece os dois e mostra os botões e eixos ao vivo, com os mesmos núme
 É só leitura: o OnTrack não grava nada neles nem mexe no firmware, e só lê o aro enquanto a tela de botões está aberta ou se um botão dele for atalho.
 
 ## iFlag OnTrack
-Painel de LEDs 8x8 com as bandeiras e as marchas, feito com uma Blue Pill (STM32).
+Painel de LEDs 8x8 com as bandeiras, as marchas e o aviso de carro do lado, feito com uma Blue Pill (STM32).
 As peças, as ligações, o firmware e o perfil do SimHub estão em [`firmware/iflag/`](firmware/iflag/README.md).
 
 - **LEDs**: brilho, teste e o que aparece sem jogo (13 opções, como a bandeira da logo da OnTrack, um carro na pista e a cobrinha, ou apagado). A escolha fica gravada no iFlag: ao ligar, ela aparece sem nada aberto no PC.

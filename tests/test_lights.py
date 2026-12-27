@@ -19,7 +19,7 @@ from ontrack.devices.rim import RimDevice
 from ontrack.games import readers
 from ontrack.games.readers import Telemetry
 from ontrack.games.watcher import GameWatcher
-from ontrack.lights import AUTO, FIRST, ONTRACK, SHIFT, SIMHUB, SOURCE, Lights
+from ontrack.lights import AUTO, FIRST, ONTRACK, SHIFT, SIMHUB, SOURCE, SPOTTER, Lights
 from tests.test_devices import FakeRim
 from tests.test_games import Pc, lmu, LMU_CAR
 from tests.test_iflag import FakeIFlag
@@ -272,7 +272,7 @@ class LightsTest(unittest.TestCase):
         self.assertEqual((self.status(), self.leds["aro"].active), (["Com o SimHub"] * 2, False))
         self.lights.set_value(SHIFT.key, 80)
         self.lights.prefs.sync()
-        self.assertEqual(self.make().values, {SOURCE.key: SIMHUB, FIRST.key: 70, SHIFT.key: 80})
+        self.assertEqual(self.make().values, {SOURCE.key: SIMHUB, FIRST.key: 70, SHIFT.key: 80, SPOTTER.key: 1})
         for strange in ("abc", 999, None):
             self.lights.prefs.setValue(SOURCE.key, strange)
             self.lights.prefs.sync()

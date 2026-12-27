@@ -14,7 +14,8 @@ from .devices import light_link
 from .devices.light_link import LightLink
 from .devices.ontrack_device import OnTrackDevice
 from .games.watcher import GameWatcher
-from .settings import CHOICE, Param
+from .pref_settings import PrefSettings
+from .settings import CHOICE, TOGGLE, Param
 
 AUTO, ONTRACK, SIMHUB = range(3)
 SOURCE = Param("luzes", "quem", "Quem manda nas luzes", "No automático, é o OnTrack, e o SimHub enquanto ele estiver aberto. Escolha OnTrack se você "
@@ -24,6 +25,9 @@ FIRST = Param("luzes", "comeco", "Começo da barra", "Em que giro o primeiro LED
               "quando você anda em giro baixo, diminua.", 10, 90, default=70, fmt=lambda v, _: f"{v}%")
 SHIFT = Param("luzes", "troca", "Ponto de troca", "Em que giro a barra do aro completa e pisca em azul, e a marcha do iFlag pisca em vermelho. "
               "Em % do giro máximo do carro.", 70, 100, default=95, fmt=lambda v, _: f"{v}%")
+SPOTTER = Param("luzes", "spotter", "Carro do lado", "Quando há um carro do seu lado, a borda do iFlag daquele lado acende em laranja. "
+                "Funciona no AC EVO, no LMU, no AMS2 e no iRacing: os outros não dizem onde estão os outros carros.", 0, 1, default=1,
+                kind=TOGGLE)
 
 NEUTRAL_S = 0.4          # em cada troca, a marcha passa um instante pelo neutro: ele só aparece se durar
 GRACE_S = 1.5            # ao largar os LEDs, o equipamento demora um pouco para avisar que ninguém está mandando
@@ -52,21 +56,15 @@ class Lamp:
         return self.device.simhub and not self.picture and time.monotonic() > self.mine_until
 
 
-class Lights(QObject):
+class Lights(PrefSettings):
     changed = Signal()                   # quem manda em cada equipamento
     drawn = Signal()                     # `bar` e `panel` mudaram
-    value_changed = Signal(str, int)     # daqui para baixo, o que um cartão de ajuste espera (SettingCard)
-    state_changed = Signal(str)
-    unsupported = Signal(str)
-
-    state, missing, info = CONNECTED, frozenset(), {}
 
     def __init__(self, watcher: GameWatcher, rim: OnTrackDevice, iflag: OnTrackDevice, prefs: QSettings, parent: QObject | None = None,
                  make_link=None):
-        super().__init__(parent)
-        self.watcher, self.prefs = watcher, prefs
+        super().__init__(prefs, (SOURCE, FIRST, SHIFT, SPOTTER), parent)
+        self.watcher = watcher
         self._make_link = make_link or (lambda device, parent: LightLink(parent, lambda: light_link.open_channel(device.known)))
-        self.values = {p.key: self._saved(p) for p in (SOURCE, FIRST, SHIFT)}
         self.rim, self.iflag = self.lamps = Lamp(rim), Lamp(iflag)
         self.bar: bytes | None = None    # o desenho de agora, mesmo sem o equipamento ligado
         self.panel: bytes | None = None
@@ -79,21 +77,8 @@ class Lights(QObject):
         for lamp in self.lamps:
             lamp.device.state_changed.connect(lambda _: self.refresh())
             lamp.device.simhub_changed.connect(lambda _: self.refresh())
+        self.value_changed.connect(lambda *_: self.refresh())
         self.refresh()
-
-    def _saved(self, p: Param) -> int:
-        try:
-            value = int(self.prefs.value(p.key, p.default))
-        except (TypeError, ValueError):
-            return p.default
-        return value if p.min <= value <= p.max else p.default
-
-    def set_value(self, key: str, value: int, immediate: bool = False):
-        if self.values.get(key) != value:
-            self.values[key] = int(value)
-            self.prefs.setValue(key, int(value))
-            self.value_changed.emit(key, int(value))
-            self.refresh()
 
     # ---------- quem manda ----------
 
@@ -150,7 +135,7 @@ class Lights(QObject):
                 self._flag, self._flag_at = t.flag, now
             shift = self.values[SHIFT.key]
             bar = light_art.bar(t, self.values[FIRST.key], shift, now)
-            panel = light_art.panel(t, self._gear, now - self._flag_at, shift, now)
+            panel = light_art.panel(t, self._gear, now - self._flag_at, shift, now, bool(self.values[SPOTTER.key]))
         changed = changed or bool(bar) != bool(self.bar)     # entrou na pista ou saiu dela
         if (bar, panel) != (self.bar, self.panel):
             self.bar, self.panel = bar, panel

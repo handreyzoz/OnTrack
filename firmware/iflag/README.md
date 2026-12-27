@@ -93,7 +93,7 @@ Leva alguns segundos. O painel fica azul e vai enchendo de verde, e o iFlag volt
 - **Entrou nesse modo sem querer:** sem ninguém gravando, ele volta ao normal em 1 minuto.
 
 ## SimHub
-Só é preciso se você quiser as imagens dele, como o spotter: sem o SimHub, quem mostra as marchas e as bandeiras é o OnTrack.
+Só é preciso se você quiser as imagens dele: sem o SimHub, quem mostra as marchas, as bandeiras e o carro do lado é o OnTrack.
 
 1. Feche o SimHub, inclusive no ícone perto do relógio.
 2. Rode o `simhub/instalar.bat`.
