@@ -52,6 +52,7 @@ bool keysSet(uint8_t index, const char* icon, uint8_t kind, uint16_t value, cons
     case KEY_KEYBOARD: if (!value || value > 0x0FFF) return false; break;
     case KEY_MEDIA: if (!value || value > 0x03FF) return false; break;
     case KEY_TUNE: if (value > 5) return false; break;
+    case KEY_SCENE: if (value >= SCENE_COUNT) return false; break;
     default: return false;
   }
   Key key;

@@ -17,7 +17,7 @@ CLOSED, REFUSED, DENIED, CONNECTED = "fechado", "sem resposta", "senha", "ligado
 
 _HELLO, _IDENTIFY, _IDENTIFIED, _EVENT, _REQUEST, _RESPONSE = 0, 1, 2, 5, 6, 7
 _WRONG_PASSWORD = 4009                   # o código com que o OBS fecha a conexão
-_EVENTS = 1 << 1 | 1 << 2 | 1 << 3       # só o que muda na coleção de cenas, nas cenas e nas fontes
+_EVENTS = 1 << 1 | 1 << 2 | 1 << 3 | 1 << 6      # só o que muda na coleção de cenas, nas cenas, nas fontes e na live
 
 Steps = Generator[tuple[str, dict], dict, None]        # cada yield é um pedido, e recebe a resposta dele
 

@@ -9,12 +9,14 @@ enum KeyKind : uint8_t {
   KEY_KEYBOARD,  // tecla do teclado: o código HID, mais 256 vezes Ctrl (1), Shift (2), Alt (4) e Windows (8)
   KEY_MEDIA,     // tecla de música ou volume: o código HID
   KEY_TUNE,      // abre um ajuste do OnTrack: 0 a 5
+  KEY_SCENE,     // põe no ar uma tela da transmissão: 0 a 4
   KEY_KINDS
 };
 
 constexpr uint8_t KEY_PAGES = 3, KEYS_IN_PAGE = 6, KEY_COUNT = KEY_PAGES * KEYS_IN_PAGE;
 constexpr uint8_t KEY_NAME_MAX = 24;  // em bytes: 12 letras com acento
 constexpr uint8_t NO_ICON = 255;
+constexpr uint8_t SCENE_COUNT = 5;
 
 struct Key {
   uint16_t value;

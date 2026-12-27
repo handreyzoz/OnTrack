@@ -7,11 +7,12 @@ import json
 from dataclasses import dataclass
 
 from . import hotkeys
+from .broadcast.scenes import SCREENS
 
 PAGES = ("Carro", "Boxes", "Atalhos")
 KEYS_IN_PAGE = 6
 COUNT = len(PAGES) * KEYS_IN_PAGE
-NOTHING, GAME, KEYBOARD, MEDIA, TUNE = range(5)          # o que uma tecla faz
+NOTHING, GAME, KEYBOARD, MEDIA, TUNE, SCENE = range(6)  # o que uma tecla faz
 GAME_BUTTONS = 32
 NAME_MAX, NAME_BYTES = 12, 24
 
@@ -24,7 +25,7 @@ MEDIA_NAMES = {0xCD: "Tocar ou pausar a música", 0xB5: "Próxima música", 0xB6
 class ScreenKey:
     icon: str = ""                       # do ontrack/ui/box_icons.py; vazio mostra só o nome, maior
     kind: int = NOTHING
-    value: int = 0                       # botão do jogo, tecla (Ctrl e os outros vezes 256), tecla de mídia ou posição do ajuste
+    value: int = 0                       # botão do jogo, tecla (Ctrl e os outros vezes 256), tecla de mídia, ou a posição do ajuste ou da tela
     name: str = ""
 
 
@@ -37,6 +38,9 @@ DEFAULTS = (
     ScreenKey("micoff", KEYBOARD, 0x0110, "Microfone"), ScreenKey("play", MEDIA, 0xCD, "Música"),
     ScreenKey("voldown", MEDIA, 0xEA, "Volume"), ScreenKey("volup", MEDIA, 0xE9, "Volume"),
 )
+
+# As teclas das telas da transmissão, na ordem do SCREENS
+SCENE_KEYS = tuple(ScreenKey(icon, SCENE, i, s.name) for i, (icon, s) in enumerate(zip(("timer", "wheel", "pause", "chat", "flag"), SCREENS)))
 
 
 def clean_name(text: str) -> str:
@@ -58,7 +62,7 @@ def read(values) -> tuple[int, ScreenKey] | None:
     if not isinstance(values, list) or [type(v) for v in values] != [int, int, str, int, int, str]:
         return None
     page, place, icon, kind, value, name = values
-    if page not in range(len(PAGES)) or place not in range(KEYS_IN_PAGE) or kind not in range(5):
+    if page not in range(len(PAGES)) or place not in range(KEYS_IN_PAGE) or kind not in range(6):
         return None
     return page * KEYS_IN_PAGE + place, ScreenKey(icon, kind, value, name)
 

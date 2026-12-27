@@ -29,8 +29,8 @@ BRIGHT = _param("bright", "Luz da tela", "Depois de 5 minutos sem uso, ela fica 
 
 PARAMS = {p.cmd: p for p in (ENCMS, DEBOUNCE, BACK, BRIGHT)}
 
-DEMO_INFO = {"fw": "1.2.0", "model": "box", "name": "OnTrack Box", "buttons": 18, "encoders": 2, "screen": 1, "keys": box_keys.COUNT,
-             "boot": 1}
+DEMO_INFO = {"fw": "1.3.0", "model": "box", "name": "OnTrack Box", "buttons": 18, "encoders": 2, "screen": 1, "keys": box_keys.COUNT,
+             "scenes": len(box_keys.SCENE_KEYS), "boot": 1}
 DEMO_PRESSES = (1, 0, 2, 0, 3, 0, 4, 0, 13, 0, 16, 0, 16, 0, 15, 0, 5, 6, 0, 7, 8, 0, 14, 0, 18, 0, 17, 0, 9, 0, 10, 0, 11, 0, 12, 0)
 
 
@@ -96,6 +96,11 @@ class BoxDevice(OnTrackDevice):
     @property
     def has_keys(self) -> bool:
         return self.info.get("keys") == box_keys.COUNT
+
+    @property
+    def has_scene_keys(self) -> bool:
+        """As teclas dela podem trocar a tela da transmissão."""
+        return self.info.get("scenes") == len(box_keys.SCENE_KEYS)
 
     def show(self, key: str, line: str):
         """Manda um pedaço do que a tela mostra (box_screen.py)."""

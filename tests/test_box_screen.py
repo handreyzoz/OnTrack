@@ -9,6 +9,7 @@ from PySide6.QtCore import QCoreApplication, QObject, Signal
 from PySide6.QtWidgets import QApplication
 
 from ontrack import box_screen
+from ontrack.board import CONNECTED
 from ontrack.box_screen import ASK, LIST, TUNE, TUNES, BoxScreen, text_message
 from ontrack.games.counter_strike import Match
 from ontrack.games.readers import Telemetry
@@ -49,7 +50,8 @@ class SourceTest(unittest.TestCase):
         self.assertEqual(slots["ASK"] - slots["ROW"], box_screen.ROWS)
         taps = re.findall(r'"(\w+)"', re.search(r"NAMES\[TAP_COUNT\] = \{([^}]*)\}", code).group(1))
         self.assertEqual(sorted(taps), sorted(["tunes", "back", "down", "up", "use", "prev", "next", "no", *(f"row{i}" for i in range(3)),
-                                               *(f"{name}{i}" for name in ("tune", "open") for i in range(6))]))
+                                               *(f"{name}{i}" for name in ("tune", "open") for i in range(6)),
+                                               *(f"scene{i}" for i in range(5))]))
 
     def test_every_text_fits_in_a_report(self):
         for text in ("", "Força", "ç" * 80, '"aspas" e \\ barras ' * 5, "日本" * 30, "😀" * 30):
@@ -170,6 +172,30 @@ class ScreenTest(Rig):
         self.fake.state(mode=0)
         self.shows([TUNES, -1, 1, 0])
         self.assertGreaterEqual(len(self.got("page")), before + 2)
+
+    def test_broadcast_keys(self):
+        asked = []
+        self.control.scene_asked.connect(asked.append)
+        self.plug(self.box)
+        self.drive()                                                     # na pista, trocar de tela continua valendo
+        self.assertTrue(wait_for(lambda: self.got("scene") == [-2]))
+        self.tap("scene1", "scene4", "scene5", "scene")
+        self.assertEqual(asked, ["pista", "fim"])
+        self.screen.show_on_air(1)
+        self.screen.show_on_air(1)
+        self.assertTrue(wait_for(lambda: self.got("scene") == [-2, 1]))
+        self.box.set_present(False)
+        self.assertTrue(wait_for(lambda: self.box.state != CONNECTED))
+        self.fake.got.clear()
+        self.plug(self.box)                                              # ela reiniciou: sabe de novo o que está no ar
+        self.assertTrue(wait_for(lambda: self.got("scene") == [1]))
+
+    def test_an_old_firmware_does_not_hear_about_the_broadcast(self):
+        del self.fake.info["scenes"]
+        self.plug(self.box)
+        self.screen.show_on_air(1)
+        self.shows([TUNES, -1, 1, 0])
+        self.assertEqual(self.got("scene"), [])
 
     def test_the_wheel_has_to_be_straight(self):
         self.plug(self.box)

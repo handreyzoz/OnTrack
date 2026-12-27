@@ -92,7 +92,8 @@ class ObsCard(QFrame):
                 "não muda.")
         if not found.mounted:
             return BUSY, "Faltam cenas no OBS", "Alguma das cinco cenas foi apagada. Monte de novo para ela voltar."
-        return ON, "Montado no OBS", "Troque de tela pelas cenas do OBS. A câmera e o jogo de baixo valem só para as cenas do OnTrack."
+        return ON, "Montado no OBS", (
+            "Troque de tela pelas cenas do OBS ou pela button box. A câmera e o jogo de baixo valem só para as cenas do OnTrack.")
 
     def refresh(self):
         level, title, text = self._now()
@@ -253,8 +254,7 @@ class BroadcastPage(Page):
         self.link.field.editingFinished.connect(self._set_live)
         self.channel = TextCard("Nome do canal", "Aparece em todas as telas.", "O nome do seu canal", live.channel)
         self.channel.field.editingFinished.connect(lambda: live.set_channel(self.channel.field.text()))
-        countdown = SettingCard(broadcast.COUNTDOWN, live)
-        self.body.addLayout(grid_of([self.link, self.channel, self._wide(countdown)]))
+        self.body.addLayout(grid_of([self.link, self.channel, SettingCard(broadcast.COUNTDOWN, live), SettingCard(broadcast.AUTO, live)]))
         self.body.addSpacing(6)
 
         self.body.addWidget(section("Na pista"))
@@ -276,14 +276,11 @@ class BroadcastPage(Page):
         self.body.addSpacing(6)
 
         self.body.addWidget(section("As cinco telas"))
+        self.body.addWidget(label("Na button box, para trocar sem sair do jogo: aperte MODO e um dos botões 7 a 11, ou ponha as telas nas teclas da "
+                                  "tela dela. Os botões e as teclas são escolhidos em Button box OnTrack.", "muted", wrap=True))
         self.body.addLayout(grid_of([ScreenCard(s, live.folder) for s in scenes.SCREENS]))
         self.body.addStretch()
         self._say_live()
-
-    @staticmethod
-    def _wide(card: SettingCard) -> SettingCard:
-        card.full_row = True
-        return card
 
     def showEvent(self, e):
         super().showEvent(e)

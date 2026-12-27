@@ -9,6 +9,7 @@ from PySide6.QtCore import QObject, Signal
 
 from . import settings
 from .board import CONNECTED, Board
+from .broadcast.scenes import SCREENS
 from .devices import iflag, rim
 from .devices.box import BoxDevice
 from .devices.iflag import IFlagDevice
@@ -18,9 +19,9 @@ from .profiles import PROFILE, ProfileStore
 from .rotation import Notice, Rotation
 from .settings import Param
 
-TUNE, LIGHTS, NOTHING = "ajuste:", "luzes", ""       # as funções de um botão, além do PROFILE. São gravadas: não mude
+TUNE, SCENE, LIGHTS, NOTHING = "ajuste:", "tela:", "luzes", ""   # as funções de um botão, além do PROFILE. São gravadas: não mude
 DEFAULTS = {1: TUNE + "forca", 2: TUNE + "rotacao", 3: TUNE + "efeitos", 4: TUNE + "perfil", 5: TUNE + "brilho_aro",
-            6: TUNE + "brilho_iflag", 12: LIGHTS}
+            6: TUNE + "brilho_iflag", **{7 + i: SCENE + s.key for i, s in enumerate(SCREENS)}, 12: LIGHTS}
 HOLD_S = 0.3             # girando rápido, a base ainda confirma um valor antigo: por este tempo, vale o último escolhido
 
 
@@ -140,6 +141,7 @@ class ProfileTune:
 class BoxControl(QObject):
     notice = Signal(object)              # Notice
     applied = Signal(str)                # nome do perfil que um botão mandou usar
+    scene_asked = Signal(str)            # a tela da transmissão que alguém quer no ar
 
     def __init__(self, box: BoxDevice, rotation: Rotation, rim_device: RimDevice, iflag_device: IFlagDevice, store: ProfileStore,
                  lights: Lights, parent: QObject | None = None):
@@ -169,6 +171,7 @@ class BoxControl(QObject):
     def choices(self) -> list[tuple[str, str]]:
         """As funções que um botão pode ter: o que é gravado e o que aparece na tela."""
         return [(NOTHING, "Nada"), *((TUNE + t.key, f"Ajustar: {t.name}") for t in self.tunes), (LIGHTS, "Apagar e acender as luzes"),
+                *((SCENE + s.key, f"Transmissão: {s.name}") for s in SCREENS),
                 *((PROFILE + p.name, f"Usar o perfil: {p.name}") for p in self.store.profiles)]
 
     # ---------- o que chega dela ----------
@@ -196,6 +199,8 @@ class BoxControl(QObject):
         action = self.action(number)
         if action == LIGHTS:
             self._tell(self._switch_lights())
+        elif action.startswith(SCENE):
+            self.scene_asked.emit(action.removeprefix(SCENE))
         elif action.startswith(PROFILE):
             self.use(action.removeprefix(PROFILE))
         elif tune := next((t for t in self.tunes if TUNE + t.key == action), None):

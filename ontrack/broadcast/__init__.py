@@ -1,17 +1,19 @@
 """A transmissão: as telas que o OBS mostra, com o nome do canal e a corrida de agora, e as cenas dele."""
 
 import json
+import time
 import zlib
 
-from PySide6.QtCore import QObject, QSettings, QTimer, Signal
+from PySide6.QtCore import QObject, QSettings, Qt, QTimer, Signal
 
 from ..games.counter_strike import Match
 from ..games.watcher import GameWatcher
 from ..pref_settings import PrefSettings
+from ..rotation import Notice
 from ..settings import CHOICE, TOGGLE, Param
 from . import pages, scenes
 from .obs import CONNECTED, ObsError, ObsLink
-from .scenes import BELOW, RIGHT, Plan, Survey
+from .scenes import BELOW, RIGHT, SCREENS, Plan, Screen, Survey
 
 CORNER = Param("transmissao", "canto", "Canto da câmera e do chat", "Escolha um lugar que não cubra o que você precisa mostrar do jogo.", 0, 3, default=BELOW | RIGHT,
                kind=CHOICE, choices=[("Embaixo, à direita", BELOW | RIGHT), ("Embaixo, à esquerda", BELOW), ("Em cima, à direita", RIGHT),
@@ -19,8 +21,11 @@ CORNER = Param("transmissao", "canto", "Canto da câmera e do chat", "Escolha um
 CAMERA = Param("transmissao", "camera", "Câmera", "Você, numa moldura com o nome do canal.", 0, 1, default=1, kind=TOGGLE)
 CHAT = Param("transmissao", "chat", "Chat", "As mensagens, junto da câmera.", 0, 1, default=1, kind=TOGGLE)
 BAR = Param("transmissao", "rodape", "Rodapé", "O jogo, a pista e o carro de agora, e as horas.", 0, 1, default=1, kind=TOGGLE)
-COUNTDOWN = Param("transmissao", "contagem", "Contagem", "Quanto falta quando a tela Começando entra no ar.", 1, 30, default=5,
+COUNTDOWN = Param("transmissao", "contagem", "Contagem", "Quanto falta quando a tela Começando entra no ar. Recomeça quando a live começa.", 1, 30, default=5,
                   fmt=lambda v, _: f"{v} min", presets=[3, 5, 10, 15])
+AUTO = Param("transmissao", "sozinha", "Ir para a pista no zero", "A luz verde aparece, e a tela Na pista entra no ar sozinha. Precisa do OnTrack aberto.",
+             0, 1, default=1, kind=TOGGLE)
+OTHER, UNKNOWN = -1, -2                  # no lugar da posição de uma tela: outra cena no ar, ou nada montado
 SMALL_LETTER, BIG_LETTER = 33, 40        # do chat, em 2560 x 1440
 LISTS = {"SceneListChanged", "SceneNameChanged", "InputCreated", "InputRemoved", "InputNameChanged"}          # avisos do OBS
 
@@ -28,11 +33,15 @@ LISTS = {"SceneListChanged", "SceneNameChanged", "InputCreated", "InputRemoved",
 class Broadcast(PrefSettings):
     changed = Signal()                   # o que o OBS tem, ou o que se escolheu dele
     message = Signal(str)
+    notice = Signal(object)              # Notice: a troca de tela, por cima do jogo
 
     RETRY_MS = 500
+    COVER_MS = 570                       # o quadriculado cobrindo a tela que sai (telas.js)
+    ARRIVE_MS = 4000                     # o OBS avisa que trocou no fim da transição dele
+    GREEN_S = 3.0                        # "Pista liberada!", antes de entrar na pista
 
     def __init__(self, watcher: GameWatcher, prefs: QSettings, folder: str, parent: QObject | None = None, link: ObsLink | None = None):
-        super().__init__(prefs, (CORNER, CAMERA, CHAT, BAR, COUNTDOWN), parent)
+        super().__init__(prefs, (CORNER, CAMERA, CHAT, BAR, COUNTDOWN, AUTO), parent)
         self.watcher, self.folder = watcher, folder
         self.link = link or ObsLink(self)
         self.found: Survey | None = None         # o que o OBS tem; None sem conexão
@@ -41,6 +50,13 @@ class Broadcast(PrefSettings):
         self._wanted = bool(self._text("montado"))       # sem ninguém ter usado, o OnTrack não procura o OBS
         self._race: tuple[str, ...] = ()
         self._written = None
+        self._going: Screen | None = None        # a tela pedida, até o OBS dizer que trocou
+        self._why = ""
+        self._since: float | None = None         # quando a contagem começou; None: não está no ar, ou ninguém viu começar
+        self._change = QTimer(self, singleShot=True, timeout=self._switch)
+        self._arrive = QTimer(self, singleShot=True, interval=self.ARRIVE_MS, timeout=self._arrived)
+        self._green = QTimer(self, singleShot=True, timerType=Qt.TimerType.PreciseTimer,         # o comum arredonda para segundos
+                             timeout=lambda: self.show("pista", "A contagem terminou"))
         self._write_again = QTimer(self, singleShot=True, interval=self.RETRY_MS, timeout=self._write)
         self._install()
         self.value_changed.connect(lambda *_: self._changed())
@@ -144,6 +160,67 @@ class Broadcast(PrefSettings):
     def _changed(self):
         self._write()
         self._follow()
+        self._count()
+
+    # ---------- a troca de tela ----------
+
+    @property
+    def screen(self) -> int:
+        """A posição no SCREENS da tela que está no ar, ou OTHER ou UNKNOWN."""
+        if not self.found or not self.found.any_mounted:
+            return UNKNOWN
+        scene = self._going.scene if self._going else self.found.on_air
+        return next((i for i, s in enumerate(SCREENS) if s.scene == scene), OTHER)
+
+    def _missing(self, screen: Screen) -> str:
+        if not self._text("montado") or self.found and screen.scene not in self.found.scenes:
+            return "Monte as telas no OnTrack, em Transmissão"
+        if not self.watcher.obs:
+            return "Abra o OBS"
+        return "" if self.found else "O OBS não respondeu: veja em Transmissão, no OnTrack"
+
+    def show(self, key: str, why: str = ""):
+        """Põe uma tela no ar. `why`: o que dizer junto, no aviso."""
+        screen = next((s for s in SCREENS if s.key == key), None)
+        if not screen:
+            return
+        if missing := self._missing(screen):
+            return self.notice.emit(Notice("Transmissão", screen.name, note=missing))
+        before = self.screen
+        if before >= 0 and SCREENS[before] is screen:
+            return self.notice.emit(Notice("Transmissão", screen.name, note="Já está no ar"))
+        self._going, self._why = screen, why
+        self._arrive.start()
+        if not self._change.isActive():          # senão a de antes já está sendo coberta
+            if before >= 0:
+                self.link.run(scenes.cover(), lambda _: None)        # sem o quadriculado, a troca vale do mesmo jeito
+            self._change.start(self.COVER_MS if before >= 0 else 0)
+        self.changed.emit()
+
+    def _switch(self):
+        screen, why = self._going, self._why
+        if not screen:
+            return
+
+        def done(error: ObsError | None):
+            if error:
+                self._arrived()
+            self.notice.emit(Notice("Transmissão", screen.name, note="O OBS não trocou de tela" if error else why))
+        self.link.run(scenes.show(screen), done)
+
+    def _arrived(self):
+        self._going = None
+        self._arrive.stop()
+        self.changed.emit()
+
+    def _count(self, start: bool | None = None):
+        """Acerta a hora de entrar na pista. A tela Começando faz a mesma conta (telas.js). `start`: a contagem começou agora, ou parou."""
+        if start is not None:
+            self._since = time.monotonic() if start else None
+        self._green.stop()
+        if self._since is not None and self.values[AUTO.key]:
+            left = self.values[COUNTDOWN.key] * 60 - (time.monotonic() - self._since)
+            self._green.start(round(1000 * (max(0.0, left) + self.GREEN_S)))
 
     # ---------- o OBS ----------
 
@@ -161,12 +238,19 @@ class Broadcast(PrefSettings):
             self._survey(follow=True)
         else:
             self.found = None
-            self.changed.emit()
+            self._count(False)
+            self._change.stop()
+            self._arrived()
 
     def _on_event(self, name: str, data: dict):
         if name == "CurrentProgramSceneChanged" and self.found:
             self.found = self.found.showing(data.get("sceneName", ""))
-            self.changed.emit()
+            if not self._change.isActive():      # senão foi feita no OBS, e a pedida aqui ainda vem
+                self._arrived()
+            self._count(self.found.on_air == SCREENS[0].scene)
+        elif name == "StreamStateChanged" and data.get("outputState") == "OBS_WEBSOCKET_OUTPUT_STARTED":
+            if self.found and self.found.on_air == SCREENS[0].scene:
+                self._count(True)
         elif name == "CurrentSceneCollectionChanged":
             self._survey(follow=True)
         elif name in LISTS and not self.busy:

@@ -78,6 +78,9 @@ class MainWindow(QMainWindow):
         self.box_control.notice.connect(self.overlay.show_notice)
         self.box_screen = BoxScreen(self.box_control, self)
         self.broadcast = Broadcast(self.games, self.prefs, os.path.join(data_dir(), "transmissao"), self)
+        self.broadcast.notice.connect(self.overlay.show_notice)
+        self.broadcast.changed.connect(lambda: self.box_screen.show_on_air(self.broadcast.screen))
+        self.box_control.scene_asked.connect(self.broadcast.show)
         self._updating = False
         self._waiting_save = False
         self._progress: QProgressDialog | None = None

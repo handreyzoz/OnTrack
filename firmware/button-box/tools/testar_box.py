@@ -133,7 +133,8 @@ def cmd_keys(box):
         for message in box.read(0.05):
             if "key" in message:
                 page, place, icon, kind, value, name = message["key"]
-                what = ("nada", f"botão {value} do jogo", f"tecla 0x{value:04X}", f"mídia 0x{value:03X}", f"ajuste {value}")[kind]
+                what = ("nada", f"botão {value} do jogo", f"tecla 0x{value:04X}", f"mídia 0x{value:03X}", f"ajuste {value}",
+                        f"tela {value} da transmissão")[kind]
                 print(f"  {('Carro', 'Boxes', 'Atalhos')[page]} {place + 1}: {name or '(sem nome)'}, {what}, ícone {icon or 'nenhum'}")
                 left -= 1
     if left:

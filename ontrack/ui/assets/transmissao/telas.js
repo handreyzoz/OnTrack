@@ -86,11 +86,29 @@ function enter() {
   before = performance.now();
   reread();
   tick();
+  uncover();
+}
+
+function sweep(from, to, delay, easing) {
   blocks.forEach((b, i) => {
     b.getAnimations().forEach(a => a.cancel());
-    b.style.transform = "scale(0)";
-    if (!still) b.animate([{ transform: "scale(1)" }, { transform: "scale(0)" }], { duration: 220, delay: 90 + i % 17 * 22, easing: "ease-in", fill: "backwards" });
+    b.style.transform = `scale(${to})`;
+    if (!still) b.animate([{ transform: `scale(${from})` }, { transform: `scale(${to})` }], { duration: 220, delay: delay + i % 17 * 22, easing, fill: "backwards" });
   });
+}
+
+let covered = 0;
+function uncover() {
+  clearTimeout(covered);
+  sweep(1, 0, 90, "ease-in");
+}
+
+/* O OnTrack avisa antes de trocar: o quadriculado cobre a tela que sai, e a que entra descobre */
+function leave() {
+  if (still) return;
+  sweep(0, 1, 0, "ease-out");
+  clearTimeout(covered);
+  covered = setTimeout(uncover, 1600);                    // a troca não aconteceu
 }
 
 function tick() {
@@ -164,6 +182,8 @@ function example(places) {
 const fit = () => { document.body.style.transform = `scale(${innerWidth / 2560})`; };
 addEventListener("resize", fit);
 addEventListener("obsSourceActiveChanged", e => { if (e.detail.active) enter(); });
+addEventListener("ontrackSair", leave);
+addEventListener("obsStreamingStarted", () => { if (SCREEN === "inicio") onAir = 0; });          // a contagem vale para quem está assistindo
 fit();
 enter();
 setInterval(reread, 1000);

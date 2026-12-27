@@ -170,6 +170,16 @@ def mount(plan: Plan, only: tuple[str, ...] = (), leaving: frozenset[str] = froz
             yield "SetSceneItemIndex", {**it, "sceneItemIndex": index}
 
 
+def cover() -> Steps:
+    """Avisa a tela que está no ar que ela vai sair: o quadriculado dela cobre tudo, e o da outra descobre (telas.js)."""
+    yield "CallVendorRequest", {"vendorName": "obs-browser", "requestType": "emit_event",
+                                "requestData": {"event_name": "ontrackSair", "event_data": {}}}
+
+
+def show(screen: Screen) -> Steps:
+    yield "SetCurrentProgramScene", {"sceneName": screen.scene}
+
+
 def refresh_chat(plan: Plan) -> Steps:
     """O texto do visual leva o código da live: quando ele muda, o OBS abre a página de novo."""
     for name, css in plan.chat_css.items():

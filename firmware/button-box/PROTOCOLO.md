@@ -1,6 +1,6 @@
 # Protocolo da button box ↔ OnTrack
 
-Como o app conversa com a button box (firmware desta pasta, versão 1.2.0). O caminho, o formato das mensagens e a atualização são
+Como o app conversa com a button box (firmware desta pasta, versão 1.3.0). O caminho, o formato das mensagens e a atualização são
 os mesmos do aro: veja "Formato" e "Atualização" em [`../aro-usb/PROTOCOLO.md`](../aro-usb/PROTOCOLO.md). Aqui está só o que muda.
 
 ## Como achar
@@ -32,6 +32,7 @@ os mesmos do aro: veja "Formato" e "Atualização" em [`../aro-usb/PROTOCOLO.md`
 | `{"key":[0,2,"wing",1,21,"DRS"]}` | `key`, com a tecla como ficou, ou `{"erro":"key"}` |
 | `{"keys":"default"}` | as 18 `key`, já com as de fábrica |
 | `{"t":[0,"Força"]}` ou `{"page":[1,0,1,450]}` | nenhuma: veja "A aba Ajustes" |
+| `{"scene":1}` | nenhuma: veja "As telas da transmissão" |
 | `{"update":1}` | `{"update":"ok"}`, e ela reinicia no modo de atualização |
 
 `app` diz que o OnTrack está aberto e pronto para obedecer. O app manda `1` ao conectar e a cada 5 s, e `0` ao fechar. Com `0`, ou
@@ -41,9 +42,9 @@ depois de 12 s sem a mensagem, a button box volta para o jogo e o botão MODO pa
 
 ### `info`
 ```json
-{"info":{"fw":"1.2.0","model":"box","name":"OnTrack Box","buttons":18,"encoders":2,"screen":1,"keys":18,"boot":1}}
+{"info":{"fw":"1.3.0","model":"box","name":"OnTrack Box","buttons":18,"encoders":2,"screen":1,"keys":18,"scenes":5,"boot":1}}
 ```
-`screen` e `keys` só aparecem se há uma tela que o firmware conhece. `buttons` são os botões de verdade, sem as teclas da tela.
+`screen`, `keys` e `scenes` só aparecem se há uma tela que o firmware conhece. `buttons` são os botões de verdade, sem as teclas da tela.
 
 ### `config`
 
@@ -87,10 +88,20 @@ depois da última mudança.
 | 2: tecla do teclado | código HID da tecla, mais 256 vezes a soma de Ctrl (1), Shift (2), Alt (4) e Windows (8) |
 | 3: música e volume | código HID de "consumer control" |
 | 4: ajuste do OnTrack | 0 a 5, na ordem da aba Ajustes: abre a aba com ele aberto |
+| 5: tela da transmissão | 0 a 4: Começando, Na pista, Já volto, Conversa e Encerramento (a partir do 1.3.0) |
 
 - O ícone é um nome da lista em `ontrack/ui/box_icons.py`, de até 7 letras. Vazio ou desconhecido, o nome aparece grande no lugar dele.
 - O nome tem até 24 bytes, que são 12 letras com acento. A mensagem inteira tem que caber num relatório.
 - Um toque dura pelo menos 60 ms para o PC. Segurando o dedo, a tecla fica apertada.
+
+### As telas da transmissão
+Uma tecla com a função 5 não chega ao jogo nem ao teclado: ela manda `scene0` a `scene4` para o app, que troca a cena no OBS. O app conta
+de volta o que está no ar, ao conectar e quando muda:
+```json
+{"scene":1}
+```
+De 0 a 4, a tecla daquela tela fica acesa. `-1`: o OBS está em outra cena. `-2`: o app não tem como trocar, e as teclas de tela ficam
+apagadas, assim como sem o app. O toque é mandado mesmo assim, para o app dizer o que falta.
 
 ### A aba Ajustes
 O app manda o conteúdo, e a button box desenha. Cada mensagem cabe num relatório, e só vai o que mudou. Ao conectar, vai tudo.
@@ -110,9 +121,10 @@ página de novo quando receber `tunes`, `open0` a `open5` ou a mudança do `mode
 ```json
 {"tap":"up"}
 ```
-Onde tocaram: `tunes` (a aba), `tune0` a `tune5` (um dos seis), `open0` a `open5` (uma tecla que abre um ajuste), `back`, `down`, `up`,
+Onde tocaram: `tunes` (a aba), `tune0` a `tune5` (um dos seis), `open0` a `open5` (uma tecla que abre um ajuste), `scene0` a
+`scene4` (uma tecla que põe uma tela da transmissão no ar), `back`, `down`, `up`,
 `use`, `row0` a `row2`, `prev`, `next` e `no`. Segurando o dedo no − ou no +, chegam até 10 `down+` ou `up+`. **O app confere de novo se
-o toque está liberado.**
+o toque está liberado.** Trocar de tela da transmissão vale sempre, também com o carro na pista.
 
 ## Numeração dos botões
 
